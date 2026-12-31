@@ -71,9 +71,9 @@ function renderCar({ body, roof, x, y, dir, cls, headlights, isBus = false }) {
 }
 
 export function renderStreet({ theme }) {
-  const dashes = [];
+  let dashPath = '';
   for (let x = 16; x < 1200; x += 48) {
-    dashes.push(`<rect x="${x}" y="587" width="24" height="3" fill="${theme.roadLine}" opacity="0.75"/>`);
+    dashPath += `M${x},587h24v3h-24z`;
   }
 
   const hl = Boolean(theme.headlights);
@@ -86,9 +86,9 @@ export function renderStreet({ theme }) {
 
   return `<g class="street-layer">
     <rect x="0" y="560" width="1200" height="8" fill="${theme.sidewalk}"/>
-    <rect x="0" y="568" width="1200" height="2" fill="#000000" opacity="0.35"/>
+    <rect x="0" y="568" width="1200" height="2" fill="#000" opacity="0.35"/>
     <rect x="0" y="570" width="1200" height="38" fill="${theme.road}"/>
-    ${dashes.join('')}
+    <path d="${dashPath}" fill="${theme.roadLine}" opacity="0.75"/>
     <rect x="0" y="608" width="1200" height="4" fill="${theme.panelBorder}" opacity="0.65"/>
     ${renderStreetLamps(theme)}
     ${cars}

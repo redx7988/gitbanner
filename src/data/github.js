@@ -1,3 +1,5 @@
+import { formatIstDate } from '../time.js';
+
 export function computeStreaks(days, todayISO) {
   if (!Array.isArray(days) || days.length === 0) {
     return { current: 0, longest: 0 };
@@ -73,14 +75,84 @@ export function aggregateLanguages(repoNodes) {
     }));
 }
 
-export function buildCalendar(rawWeeks) {
+function safeRepoName(repo) {
+  if (!repo?.name) return null;
+  // Security/privacy guard: never leak private repository names into a public SVG
+  return repo.isPrivate ? 'Private Repo' : repo.name;
+}
+
+/**
+ * Aggregate per-day repository contribution counts from GitHub ContributionsCollection.
+ * Masks private repository names and aligns exact event timestamps to Asia/Kolkata calendar dates.
+ */
+export function buildDailyRepos(collection) {
+  const byDate = new Map();
+  if (!collection || typeof collection !== 'object') return {};
+
+  const addRepoCount = (dateISO, repoName, delta) => {
+    if (!dateISO || !repoName || delta <= 0) return;
+    let dayMap = byDate.get(dateISO);
+    if (!dayMap) {
+      dayMap = new Map();
+      byDate.set(dateISO, dayMap);
+    }
+    dayMap.set(repoName, (dayMap.get(repoName) ?? 0) + delta);
+  };
+
+  // Daily-bucketed commit contributions (occurredAt YYYY-MM-DD is already calendar-aligned)
+  for (const entry of collection.commitContributionsByRepository ?? []) {
+    const name = safeRepoName(entry?.repository);
+    if (!name) continue;
+    for (const node of entry?.contributions?.nodes ?? []) {
+      const dateISO = typeof node?.occurredAt === 'string' ? node.occurredAt.slice(0, 10) : '';
+      addRepoCount(dateISO, name, node?.commitCount ?? 0);
+    }
+  }
+
+  // Exact-timestamp PR and issue contributions (convert to IST calendar date)
+  for (const list of [
+    collection.pullRequestContributionsByRepository ?? [],
+    collection.issueContributionsByRepository ?? [],
+  ]) {
+    for (const entry of list) {
+      const name = safeRepoName(entry?.repository);
+      if (!name) continue;
+      for (const node of entry?.contributions?.nodes ?? []) {
+        if (!node?.occurredAt) continue;
+        addRepoCount(formatIstDate(node.occurredAt), name, 1);
+      }
+    }
+  }
+
+  // Exact-timestamp repository creation contributions
+  for (const node of collection.repositoryContributions?.nodes ?? []) {
+    const name = safeRepoName(node?.repository);
+    if (!name || !node?.occurredAt) continue;
+    addRepoCount(formatIstDate(node.occurredAt), name, 1);
+  }
+
+  const out = Object.create(null);
+  for (const [dateISO, dayMap] of byDate.entries()) {
+    out[dateISO] = Array.from(dayMap.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
+  return out;
+}
+
+export function buildCalendar(rawWeeks, dailyRepos = null) {
   if (!Array.isArray(rawWeeks) || rawWeeks.length === 0) return [];
   return rawWeeks.slice(-53).map((w) =>
-    (w?.contributionDays ?? []).map((d, idx) => ({
-      date: d.date,
-      count: d.contributionCount ?? 0,
-      weekday: typeof d.weekday === 'number' ? d.weekday : idx,
-    }))
+    (w?.contributionDays ?? []).map((d, idx) => {
+      const count = d.contributionCount ?? 0;
+      const repos = count > 0 && dailyRepos && dailyRepos[d.date] ? dailyRepos[d.date] : [];
+      return {
+        date: d.date,
+        count,
+        weekday: typeof d.weekday === 'number' ? d.weekday : idx,
+        repos,
+      };
+    })
   );
 }
 
@@ -102,9 +174,6 @@ export function buildGithubQuery(joinedYear, currentYear = new Date().getUTCFull
   const startYear = Math.min(joinedYear, currentYear);
   const yearAliases = [];
   for (let y = startYear; y <= currentYear; y += 1) {
-    // Use Dec 31 23:59:59Z; note: on leap years (366 days), GitHub GraphQL accepts
-    // calendar year intervals up to 1 year; use Dec 31 00:00:00Z if leap year edge occurs,
-    // actually YYYY-01-01T00:00:00Z to YYYY-12-31T23:59:59Z is standard on GitHub GraphQL.
     yearAliases.push(
       `y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", to: "${y}-12-31T23:59:59Z") { totalCommitContributions restrictedContributionsCount }`
     );
@@ -130,6 +199,27 @@ export function buildGithubQuery(joinedYear, currentYear = new Date().getUTCFull
       contributionsCollection {
         totalCommitContributions
         totalPullRequestContributions
+        commitContributionsByRepository(maxRepositories: 50) {
+          repository { name isPrivate }
+          contributions(first: 100) {
+            nodes { occurredAt commitCount }
+          }
+        }
+        pullRequestContributionsByRepository(maxRepositories: 25) {
+          repository { name isPrivate }
+          contributions(first: 50) {
+            nodes { occurredAt }
+          }
+        }
+        issueContributionsByRepository(maxRepositories: 25) {
+          repository { name isPrivate }
+          contributions(first: 50) {
+            nodes { occurredAt }
+          }
+        }
+        repositoryContributions(first: 50) {
+          nodes { occurredAt repository { name isPrivate } }
+        }
         contributionCalendar {
           totalContributions
           weeks {
@@ -164,6 +254,7 @@ export async function fetchGithub(token, username, joinedYear = 2022, { signal }
   });
 
   if (!res.ok) {
+    await res.body?.cancel?.().catch(() => {});
     throw new Error(`GitHub GraphQL HTTP ${res.status}`);
   }
 
@@ -175,9 +266,11 @@ export async function fetchGithub(token, username, joinedYear = 2022, { signal }
   const user = json?.data?.user;
   if (!user) return null;
 
-  const cal = user.contributionsCollection?.contributionCalendar;
+  const collection = user.contributionsCollection;
+  const cal = collection?.contributionCalendar;
   const rawWeeks = cal?.weeks ?? [];
-  const calendar = buildCalendar(rawWeeks);
+  const dailyRepos = buildDailyRepos(collection);
+  const calendar = buildCalendar(rawWeeks, dailyRepos);
   const peak = findPeakDay(calendar);
   const weeks = calendar.map((w) => w.reduce((sum, d) => sum + d.count, 0));
   const days = rawWeeks.flatMap((w) =>
@@ -191,14 +284,14 @@ export async function fetchGithub(token, username, joinedYear = 2022, { signal }
   for (let y = Math.min(joinedYear, currentYear); y <= currentYear; y += 1) {
     totalCommits += user[`y${y}`]?.totalCommitContributions ?? 0;
   }
-  const currentYearCommits = user.contributionsCollection?.totalCommitContributions ?? 0;
+  const currentYearCommits = collection?.totalCommitContributions ?? 0;
   if (totalCommits < currentYearCommits) {
     totalCommits = currentYearCommits;
   }
 
   const repoNodes = user.repositories?.nodes ?? [];
   const stars = repoNodes.reduce((sum, r) => sum + (r?.stargazerCount ?? 0), 0);
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = formatIstDate(new Date());
 
   return {
     name: user.name || username,
@@ -209,7 +302,7 @@ export async function fetchGithub(token, username, joinedYear = 2022, { signal }
     contributionsYear: cal?.totalContributions ?? 0,
     totalCommits,
     streaks: computeStreaks(days, todayISO),
-    prs: user.pullRequests?.totalCount ?? user.contributionsCollection?.totalPullRequestContributions ?? 0,
+    prs: user.pullRequests?.totalCount ?? collection?.totalPullRequestContributions ?? 0,
     repos: user.repositories?.totalCount ?? repoNodes.length,
     stars,
     followers: user.followers?.totalCount ?? 0,

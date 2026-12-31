@@ -9,8 +9,17 @@ const MOCK_WEEKS = [
   1, 0, 0, 1, 0, 0, 2, 1, 0, 0, 3, 2, 1, 9,
 ];
 
+const MOCK_REPO_POOL = [
+  'DSA-PRACTICE',
+  'MoboLink',
+  'RExchange',
+  'academic-progress-and-tracker',
+  'redx7988.github.io',
+];
+
 function buildMockCalendar() {
   const rng = mulberry32(777);
+  const repoRng = mulberry32(7988);
   const startMs = Date.UTC(2025, 11, 28); // Sunday 2025-12-28
   const dayMs = 24 * 60 * 60 * 1000;
   const calendar = [];
@@ -29,7 +38,20 @@ function buildMockCalendar() {
     for (let d = 0; d < numDays; d += 1) {
       const dt = new Date(startMs + (w * 7 + d) * dayMs);
       const iso = dt.toISOString().slice(0, 10);
-      week.push({ date: iso, count: counts[d], weekday: d });
+      const total = counts[d];
+      const repos = [];
+      if (total > 0) {
+        const primary = MOCK_REPO_POOL[Math.floor(repoRng() * MOCK_REPO_POOL.length)];
+        if (total >= 4 && repoRng() > 0.4) {
+          const split = Math.max(1, Math.floor(total * 0.65));
+          let secondary = MOCK_REPO_POOL[Math.floor(repoRng() * MOCK_REPO_POOL.length)];
+          if (secondary === primary) secondary = 'redx7988';
+          repos.push({ name: primary, count: split }, { name: secondary, count: total - split });
+        } else {
+          repos.push({ name: primary, count: total });
+        }
+      }
+      week.push({ date: iso, count: total, weekday: d, repos });
     }
     calendar.push(week);
   }

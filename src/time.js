@@ -1,5 +1,26 @@
 export const PHASES = ['dawn', 'day', 'sunset', 'night'];
 
+// Module-level singleton formatters avoid repeated ICU allocation per request
+const IST_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export const IST_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export function formatIstDate(dateInput) {
+  const dt = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(dt.getTime())) return '';
+  return IST_DATE_FMT.format(dt);
+}
+
 export function phaseForHour(hour) {
   const h = ((Math.floor(hour) % 24) + 24) % 24;
   if (h >= 5 && h < 7) return 'dawn';
@@ -9,13 +30,7 @@ export function phaseForHour(hour) {
 }
 
 export function getClock(now = new Date(), { hour, phase } = {}) {
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = formatter.formatToParts(now);
+  const parts = IST_CLOCK_FMT.formatToParts(now);
   let resolvedHour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0) % 24;
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
 

@@ -26,6 +26,7 @@ export async function fetchLeetcode(username, { signal } = {}) {
   });
 
   if (!res.ok) {
+    await res.body?.cancel?.().catch(() => {});
     throw new Error(`LeetCode GraphQL HTTP ${res.status}`);
   }
 

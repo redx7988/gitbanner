@@ -15,23 +15,25 @@ const FAR_TOWERS = [
 
 export function renderFarSkyline({ theme }) {
   const rng = mulberry32(9901);
-  const parts = [];
+  let mainPath = '';
+  let altPath = '';
+  let farWinPath = '';
 
   for (let i = 0; i < FAR_TOWERS.length; i += 1) {
     const [x, w, h] = FAR_TOWERS[i];
     const y = GROUND_Y - h;
-    const fill = i % 2 === 0 ? theme.farSkyline : theme.farSkylineAlt;
-    parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`);
-    // Occasional pixel spire
+    const isEven = i % 2 === 0;
+    let sub = `M${x},${y}h${w}v${h}h-${w}z`;
     if (i % 4 === 1) {
       const sx = x + Math.floor(w / 2) - 2;
-      parts.push(`<rect x="${sx}" y="${y - 16}" width="4" height="16" fill="${fill}"/>`);
+      sub += `M${sx},${y - 16}h4v16h-4z`;
     } else if (i % 5 === 0) {
-      parts.push(`<rect x="${x + 8}" y="${y - 8}" width="${w - 16}" height="8" fill="${fill}"/>`);
+      sub += `M${x + 8},${y - 8}h${w - 16}v8h-${w - 16}z`;
     }
-    // Tiny distant dimly lit windows at sunset/night
+    if (isEven) mainPath += sub;
+    else altPath += sub;
+
     if (theme.litRatio >= 0.3) {
-      let farWinPath = '';
       for (let wy = y + 12; wy < GROUND_Y - 110; wy += 16) {
         for (let wx = x + 8; wx < x + w - 10; wx += 12) {
           if (rng() < 0.22) {
@@ -39,13 +41,12 @@ export function renderFarSkyline({ theme }) {
           }
         }
       }
-      if (farWinPath) {
-        parts.push(`<path d="${farWinPath}" fill="${theme.windowOn}" opacity="0.32"/>`);
-      }
     }
   }
 
-  return `<g class="far-skyline">${parts.join('')}</g>`;
+  return `<g class="far-skyline"><path d="${mainPath}" fill="${theme.farSkyline}"/><path d="${altPath}" fill="${theme.farSkylineAlt}"/>${
+    farWinPath ? `<path d="${farWinPath}" fill="${theme.windowOn}" opacity="0.32"/>` : ''
+  }</g>`;
 }
 
 function normalizeWeeks(rawWeeks) {
@@ -164,7 +165,7 @@ export function renderCity({ data, theme }) {
     // Ground floor doorway
     bParts.push(`<rect x="${x + 7}" y="${GROUND_Y - 6}" width="4" height="6" fill="${theme.windowOff}"/>`);
 
-    const delay = (0.6 + i * 0.045).toFixed(3);
+    const delay = Number((0.6 + i * 0.045).toFixed(3));
     buildings.push(`<g class="b" style="animation-delay:${delay}s">${bParts.join('')}</g>`);
   }
 

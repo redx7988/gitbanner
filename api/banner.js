@@ -5,11 +5,30 @@ import { getData } from '../src/data/index.js';
 import { renderBanner, renderFallbackBanner } from '../src/render/index.js';
 
 export default async function handler(req, res) {
+  const method = (req.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD');
+    res.statusCode = 405;
+    res.end('Method Not Allowed');
+    return;
+  }
+
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
+  );
   res.setHeader(
     'Cache-Control',
     'public, max-age=0, s-maxage=300, stale-while-revalidate=600'
   );
+
+  if (method === 'HEAD') {
+    res.statusCode = 200;
+    res.end();
+    return;
+  }
 
   try {
     const url = new URL(req.url || '/api/banner', 'http://localhost');

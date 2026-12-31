@@ -47,9 +47,9 @@ async function main() {
     <section class="card" id="phase-${phase}">
       <div class="meta">
         <h2>${phase.toUpperCase()}</h2>
-        <span>${(sizes[phase] / 1024).toFixed(1)} KB · &lt;img&gt; at 830px width</span>
+        <span>${(sizes[phase] / 1024).toFixed(1)} KB · <a href="/api/banner?phase=${phase}" target="_blank" style="color:#58a6ff;text-decoration:none;">Open Direct SVG (Click Buildings)</a></span>
       </div>
-      <img src="${phase}.svg" alt="Ritik Raj Pixel City - ${phase}" width="830" />
+      <object type="image/svg+xml" data="${phase}.svg" width="830" aria-label="Ritik Raj Pixel City - ${phase}"></object>
     </section>`
   ).join('\n');
 
@@ -96,7 +96,7 @@ async function main() {
     }
     .meta h2 { font-size: 14px; margin: 0; letter-spacing: 0.08em; color: #58a6ff; }
     .meta span { font-size: 12px; color: #8b949e; }
-    img { display: block; width: 830px; height: auto; border-radius: 8px; }
+    img, object { display: block; width: 830px; height: auto; border-radius: 8px; }
   </style>
 </head>
 <body>

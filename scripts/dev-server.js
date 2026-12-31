@@ -18,14 +18,21 @@ const MIME = {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://localhost:${PORT}`);
-  const { pathname } = url;
+  let decodedPathname;
+  try {
+    decodedPathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.statusCode = 400;
+    res.end('Bad Request');
+    return;
+  }
 
-  if (pathname === '/api/banner') {
+  if (decodedPathname === '/api/banner') {
     await handler(req, res);
     return;
   }
 
-  const targetName = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const targetName = decodedPathname === '/' ? 'index.html' : decodedPathname.replace(/^\/+/, '');
   const safePath = path.resolve(PREVIEW_DIR, targetName);
   if (!safePath.startsWith(PREVIEW_DIR + path.sep) && safePath !== PREVIEW_DIR) {
     res.statusCode = 403;
@@ -37,11 +44,12 @@ const server = http.createServer(async (req, res) => {
     const content = await fs.readFile(safePath);
     const ext = path.extname(safePath).toLowerCase();
     res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
     res.statusCode = 200;
-    res.end(content);
+    res.end(req.method === 'HEAD' ? undefined : content);
   } catch {
-    if (pathname === '/') {
+    if (decodedPathname === '/') {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.statusCode = 200;
       res.end('Run `npm run preview` to generate preview/index.html, or visit /api/banner');

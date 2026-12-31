@@ -53,20 +53,28 @@ test('renders safe, bounded SVG for every phase with mock data', () => {
     assert.equal(svg.includes('geometricPrecision'), false, `${phase}: must remain crispEdges pixel art`);
     assert.equal(svg.includes('feGaussianBlur'), false, `${phase}: must not use smooth blur filter`);
 
-    // Isometric 3D building count matches active calendar days
-    const bxMatches = svg.match(/class="bx"/g) ?? [];
+    // Isometric 3D building count matches active calendar days, each with a click-to-inspect popup
+    const bxMatches = svg.match(/class="bx w\d+ b\d+"/g) ?? [];
     assert.equal(
       bxMatches.length,
       expectedActive,
-      `${phase}: expected ${expectedActive} class="bx" buildings, got ${bxMatches.length}`
+      `${phase}: expected ${expectedActive} interactive class="bx" buildings, got ${bxMatches.length}`
     );
+    const popupMatches = svg.match(/class="dp p\d+"/g) ?? [];
+    assert.equal(
+      popupMatches.length,
+      expectedActive,
+      `${phase}: expected ${expectedActive} day popups, got ${popupMatches.length}`
+    );
+    assert.ok(svg.includes('id="dayPopFrame"'), `${phase}: missing shared popup frame def`);
+    assert.ok(svg.includes('DSA-PRACTICE') || svg.includes('MoboLink'), `${phase}: missing repo details in popups`);
 
     // Stars and followers are absent when 0
     assert.equal(svg.includes('STARS'), false, `${phase}: STARS should be hidden when 0`);
     assert.equal(svg.includes('FOLLOWERS'), false, `${phase}: FOLLOWERS should be hidden when 0`);
 
-    // Reduced motion rule present
-    assert.ok(svg.includes('prefers-reduced-motion: reduce'), `${phase}: missing reduced-motion rule`);
+    // Reduced motion rule present (minified or spaced)
+    assert.ok(/prefers-reduced-motion:\s*reduce/.test(svg), `${phase}: missing reduced-motion rule`);
   }
 });
 
@@ -127,7 +135,7 @@ test('hides placeholder LeetCode ranking >= 5,000,000 while showing real ranking
   assert.ok(rankedSvg.includes('#412,890'));
 });
 
-test('stress test: 53 full weeks x 7 days (371 active buildings) stays under 450 KB', () => {
+test('stress test: 53 full weeks x 7 days (371 active buildings with full windows + popups) stays bounded', () => {
   const startMs = Date.UTC(2025, 11, 28);
   const dayMs = 24 * 60 * 60 * 1000;
   const fullCalendar = [];
@@ -162,9 +170,32 @@ test('stress test: 53 full weeks x 7 days (371 active buildings) stays under 450
     config: CONFIG,
   });
 
-  const bxMatches = svg.match(/class="bx"/g) ?? [];
+  const bxMatches = svg.match(/class="bx w\d+ b\d+"/g) ?? [];
   assert.equal(bxMatches.length, 371);
 
   const bytes = Buffer.byteLength(svg, 'utf-8');
-  assert.ok(bytes < 450_000, `stress SVG size ${bytes} >= 450000 bytes`);
+  assert.ok(bytes < 750_000, `stress SVG size ${bytes} >= 750000 bytes`);
+});
+
+test('escapes untrusted repository names in popups against XML/XSS injection', () => {
+  const maliciousCalendar = MOCK_DATA.github.calendar.map((wk) =>
+    wk.map((d) =>
+      d.count > 0
+        ? { ...d, repos: [{ name: '<script>evil&co</script>', count: d.count }] }
+        : d
+    )
+  );
+  const clock = getClock(new Date(), { hour: 22, phase: 'night' });
+  const svg = renderBanner({
+    data: {
+      ...MOCK_DATA,
+      github: { ...MOCK_DATA.github, calendar: maliciousCalendar },
+    },
+    clock,
+    theme: getTheme('night'),
+    config: CONFIG,
+  });
+
+  assert.equal(/<script/i.test(svg), false, 'XSS payload must be XML-escaped');
+  assert.ok(svg.includes('&lt;script&gt;evil&amp;co'));
 });

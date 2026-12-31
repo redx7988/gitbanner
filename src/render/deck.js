@@ -16,29 +16,22 @@ export function pixelBox({
   headerRight = '',
   body = '',
 }) {
+  const rivets = `M${x + 6},${y + 6}h3v3h-3zM${x + w - 9},${y + 6}h3v3h-3zM${x + 6},${y + h - 9}h3v3h-3zM${x + w - 9},${y + h - 9}h3v3h-3z`;
+  const topLeftBevel = `M${x},${y}h${w}v3h-${w - 3}v${h - 3}h-3z`;
+  const botRightBevel = `M${x},${y + h - 3}h${w - 3}v-${h - 3}h3v${h}h-${w}z`;
+  const insetLines = `M${x + 6},${y + 40}h${w - 12}v1h-${w - 12}zM${x + 6},${y + h - 7}h${w - 12}v1h-${w - 12}z`;
+
   return `<g class="card" style="animation-delay:${delaySec}s">
-    <!-- Hard 3D pixel drop shadow -->
-    <rect x="${x + 6}" y="${y + 6}" width="${w}" height="${h}" fill="#000000" opacity="0.44"/>
-    <!-- Main panel body & header -->
+    <rect x="${x + 6}" y="${y + 6}" width="${w}" height="${h}" fill="#000" opacity="0.44"/>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${theme.panelBg}"/>
     <rect x="${x}" y="${y}" width="${w}" height="34" fill="${theme.panelHeaderBg}"/>
-    <!-- Header bottom divider -->
     <rect x="${x}" y="${y + 34}" width="${w}" height="2" fill="${theme.panelBorder}"/>
-    <!-- 3D beveled outer pixel border (top/left lit, bottom/right shaded) -->
-    <rect x="${x}" y="${y}" width="${w}" height="3" fill="${theme.billboardBorder}"/>
-    <rect x="${x}" y="${y}" width="3" height="${h}" fill="${theme.billboardBorder}"/>
-    <rect x="${x}" y="${y + h - 3}" width="${w}" height="3" fill="${theme.panelBorder}"/>
-    <rect x="${x + w - 3}" y="${y}" width="3" height="${h}" fill="${theme.panelBorder}"/>
-    <!-- Subtle inner inset trim -->
-    <rect x="${x + 6}" y="${y + 40}" width="${w - 12}" height="1" fill="${theme.panelBorder}" opacity="0.45"/>
-    <rect x="${x + 6}" y="${y + h - 7}" width="${w - 12}" height="1" fill="${theme.panelBorder}" opacity="0.45"/>
-    <!-- Pixel corner rivets (matching rooftop billboard) -->
-    <rect x="${x + 6}" y="${y + 6}" width="3" height="3" fill="${theme.accentAlt}"/>
-    <rect x="${x + w - 9}" y="${y + 6}" width="3" height="3" fill="${theme.accentAlt}"/>
-    <rect x="${x + 6}" y="${y + h - 9}" width="3" height="3" fill="${theme.accentAlt}"/>
-    <rect x="${x + w - 9}" y="${y + h - 9}" width="3" height="3" fill="${theme.accentAlt}"/>
+    <path d="${topLeftBevel}" fill="${theme.billboardBorder}"/>
+    <path d="${botRightBevel}" fill="${theme.panelBorder}"/>
+    <path d="${insetLines}" fill="${theme.panelBorder}" opacity="0.45"/>
+    <path d="${rivets}" fill="${theme.accentAlt}"/>
     ${iconSvg}
-    <text x="${x + 34}" y="${y + 23}" font-family="'PS2P', monospace" font-size="11" fill="${theme.accent}">${escapeXml(title)}</text>
+    <text class="fp" x="${x + 34}" y="${y + 23}" font-size="11" fill="${theme.accent}">${escapeXml(title)}</text>
     ${headerRight}
     ${body}
   </g>`;
@@ -47,9 +40,8 @@ export function pixelBox({
 function renderPixelFlame(x, y) {
   return (
     `<rect x="${x + 4}" y="${y}" width="4" height="3" fill="#ff5722"/>` +
-    `<rect x="${x + 2}" y="${y + 3}" width="8" height="4" fill="#ff7b00"/>` +
+    `<path d="M${x + 2},${y + 3}h8v4h-8zM${x + 2},${y + 11}h8v3h-8z" fill="#ff7b00"/>` +
     `<rect x="${x}" y="${y + 7}" width="12" height="4" fill="#ff9500"/>` +
-    `<rect x="${x + 2}" y="${y + 11}" width="8" height="3" fill="#ff7b00"/>` +
     `<rect x="${x + 4}" y="${y + 7}" width="4" height="5" fill="#ffe066"/>`
   );
 }
@@ -61,65 +53,60 @@ function renderGithubCard(gh, theme, config) {
   const h = 164;
 
   const iconSvg =
-    `<rect x="${x + 14}" y="${y + 19}" width="3" height="6" fill="${theme.accentAlt}"/>` +
-    `<rect x="${x + 18}" y="${y + 15}" width="3" height="10" fill="${theme.accent}"/>` +
-    `<rect x="${x + 22}" y="${y + 11}" width="3" height="14" fill="${theme.accentAlt}"/>`;
+    `<path d="M${x + 14},${y + 19}h3v6h-3zM${x + 22},${y + 11}h3v14h-3z" fill="${theme.accentAlt}"/>` +
+    `<rect x="${x + 18}" y="${y + 15}" width="3" height="10" fill="${theme.accent}"/>`;
 
   if (!gh) {
-    const empty = `<text x="${x + w / 2}" y="${y + 106}" text-anchor="middle" font-family="'PS2P', monospace" font-size="20" fill="${theme.textDim}">--</text>`;
+    const empty = `<text class="fp" x="${x + w / 2}" y="${y + 106}" text-anchor="middle" font-size="20" fill="${theme.textDim}">--</text>`;
     return pixelBox({ x, y, w, h, title: 'GITHUB STATS', theme, iconSvg, delaySec: '5.3', body: empty });
   }
 
-  // 18-week mini pixel bar chart in header right (pure pixel art instead of smooth curve)
   const last18 = (gh.weeks ?? []).slice(-18);
   const maxW = Math.max(1, ...last18);
   const barStartX = x + w - 122;
-  const headerBars = last18
-    .map((val, idx) => {
-      const bx = barStartX + idx * 6;
-      const bh = val > 0 ? Math.max(4, Math.round((val / maxW) * 16 / 2) * 2) : 2;
-      const by = y + 26 - bh;
-      const fill = val === maxW && val > 0 ? theme.accentAlt : val > 0 ? theme.accent : theme.barTrack;
-      return `<rect x="${bx}" y="${by}" width="4" height="${bh}" fill="${fill}"/>`;
-    })
-    .join('');
+  let peakPath = '';
+  let activePath = '';
+  let idlePath = '';
+  for (let idx = 0; idx < last18.length; idx += 1) {
+    const val = last18[idx];
+    const bx = barStartX + idx * 6;
+    const bh = val > 0 ? Math.max(4, Math.round(((val / maxW) * 16) / 2) * 2) : 2;
+    const by = y + 26 - bh;
+    const seg = `M${bx},${by}h4v${bh}h-4z`;
+    if (val === maxW && val > 0) peakPath += seg;
+    else if (val > 0) activePath += seg;
+    else idlePath += seg;
+  }
+  const headerBars =
+    (idlePath ? `<path d="${idlePath}" fill="${theme.barTrack}"/>` : '') +
+    (activePath ? `<path d="${activePath}" fill="${theme.accent}"/>` : '') +
+    (peakPath ? `<path d="${peakPath}" fill="${theme.accentAlt}"/>` : '');
 
   const sinceShort = String(config.joinedYear).slice(-2);
   const curStreak = gh.streaks?.current ?? 0;
   const longStreak = gh.streaks?.longest ?? 0;
   const streakColor = curStreak > 0 ? theme.accentAlt : theme.text;
 
+  const dividers =
+    `M${x + 138},${y + 48}h2v44h-2zM${x + 270},${y + 48}h2v44h-2z` +
+    `M${x + 14},${y + 98}h${w - 28}v2h-${w - 28}z` +
+    `M${x + 138},${y + 106}h2v44h-2zM${x + 270},${y + 106}h2v44h-2z`;
+
   const body = `
-    <!-- Row 1 -->
-    <text x="${x + 18}" y="${y + 68}" font-family="'PS2P', monospace" font-size="16" fill="${theme.text}">${escapeXml(formatNum(gh.contributionsYear))}</text>
-    <text x="${x + 18}" y="${y + 88}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">CONTRIBS (YR)</text>
-
-    <rect x="${x + 138}" y="${y + 48}" width="2" height="44" fill="${theme.panelBorder}" opacity="0.5"/>
-
-    <text x="${x + 150}" y="${y + 68}" font-family="'PS2P', monospace" font-size="16" fill="${theme.accentAlt}">${escapeXml(formatNum(gh.totalCommits))}</text>
-    <text x="${x + 150}" y="${y + 88}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">COMMITS ('${escapeXml(sinceShort)}+)</text>
-
-    <rect x="${x + 270}" y="${y + 48}" width="2" height="44" fill="${theme.panelBorder}" opacity="0.5"/>
-
-    <text x="${x + 282}" y="${y + 68}" font-family="'PS2P', monospace" font-size="16" fill="${theme.text}">${escapeXml(formatNum(gh.repos))}</text>
-    <text x="${x + 282}" y="${y + 88}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">PUBLIC REPOS</text>
-
-    <rect x="${x + 14}" y="${y + 98}" width="${w - 28}" height="2" fill="${theme.panelBorder}" opacity="0.5"/>
-
-    <!-- Row 2 -->
+    <path d="${dividers}" fill="${theme.panelBorder}" opacity="0.5"/>
+    <text class="fp" x="${x + 18}" y="${y + 68}" font-size="16" fill="${theme.text}">${escapeXml(formatNum(gh.contributionsYear))}</text>
+    <text class="fv" x="${x + 18}" y="${y + 88}" font-size="18" fill="${theme.textDim}">CONTRIBS (YR)</text>
+    <text class="fp" x="${x + 150}" y="${y + 68}" font-size="16" fill="${theme.accentAlt}">${escapeXml(formatNum(gh.totalCommits))}</text>
+    <text class="fv" x="${x + 150}" y="${y + 88}" font-size="18" fill="${theme.textDim}">COMMITS ('${escapeXml(sinceShort)}+)</text>
+    <text class="fp" x="${x + 282}" y="${y + 68}" font-size="16" fill="${theme.text}">${escapeXml(formatNum(gh.repos))}</text>
+    <text class="fv" x="${x + 282}" y="${y + 88}" font-size="18" fill="${theme.textDim}">PUBLIC REPOS</text>
     ${renderPixelFlame(x + 18, y + 111)}
-    <text x="${x + 36}" y="${y + 126}" font-family="'PS2P', monospace" font-size="15" fill="${streakColor}">${curStreak}d</text>
-    <text x="${x + 18}" y="${y + 147}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">CUR STREAK</text>
-
-    <rect x="${x + 138}" y="${y + 106}" width="2" height="44" fill="${theme.panelBorder}" opacity="0.5"/>
-
-    <text x="${x + 150}" y="${y + 126}" font-family="'PS2P', monospace" font-size="15" fill="${theme.accent}">${longStreak}d</text>
-    <text x="${x + 150}" y="${y + 147}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">BEST STREAK</text>
-
-    <rect x="${x + 270}" y="${y + 106}" width="2" height="44" fill="${theme.panelBorder}" opacity="0.5"/>
-
-    <text x="${x + 282}" y="${y + 126}" font-family="'PS2P', monospace" font-size="15" fill="${theme.text}">${escapeXml(formatNum(gh.prs))}</text>
-    <text x="${x + 282}" y="${y + 147}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">PULL REQS</text>
+    <text class="fp" x="${x + 36}" y="${y + 126}" font-size="15" fill="${streakColor}">${curStreak}d</text>
+    <text class="fv" x="${x + 18}" y="${y + 147}" font-size="18" fill="${theme.textDim}">CUR STREAK</text>
+    <text class="fp" x="${x + 150}" y="${y + 126}" font-size="15" fill="${theme.accent}">${longStreak}d</text>
+    <text class="fv" x="${x + 150}" y="${y + 147}" font-size="18" fill="${theme.textDim}">BEST STREAK</text>
+    <text class="fp" x="${x + 282}" y="${y + 126}" font-size="15" fill="${theme.text}">${escapeXml(formatNum(gh.prs))}</text>
+    <text class="fv" x="${x + 282}" y="${y + 147}" font-size="18" fill="${theme.textDim}">PULL REQS</text>
   `;
 
   return pixelBox({
@@ -144,25 +131,21 @@ function renderLanguagesCard(gh, theme) {
   const langs = gh?.languages ?? [];
 
   const iconSvg =
-    `<rect x="${x + 14}" y="${y + 13}" width="3" height="10" fill="${theme.accent}"/>` +
-    `<rect x="${x + 17}" y="${y + 11}" width="3" height="3" fill="${theme.accent}"/>` +
-    `<rect x="${x + 17}" y="${y + 22}" width="3" height="3" fill="${theme.accent}"/>` +
+    `<path d="M${x + 14},${y + 13}h3v10h-3zM${x + 17},${y + 11}h3v3h-3zM${x + 17},${y + 22}h3v3h-3z" fill="${theme.accent}"/>` +
     `<rect x="${x + 23}" y="${y + 13}" width="3" height="10" fill="${theme.accentAlt}"/>`;
 
   if (!gh || langs.length === 0) {
-    const empty = `<text x="${x + w / 2}" y="${y + 98}" text-anchor="middle" font-family="'PS2P', monospace" font-size="20" fill="${theme.textDim}">--</text>`;
+    const empty = `<text class="fp" x="${x + w / 2}" y="${y + 98}" text-anchor="middle" font-size="20" fill="${theme.textDim}">--</text>`;
     return pixelBox({ x, y, w, h, title: 'TOP LANGUAGES', theme, iconSvg, delaySec: '5.6', body: empty });
   }
 
   const top = langs.slice(0, 5);
   const sumPct = Math.max(1, top.reduce((s, l) => s + Math.max(0, l.pct), 0));
 
-  // 44 discrete 3D pixel blocks across 352px (6px wide + 2px gap)
   const totalBlocks = 44;
   const counts = top.map((l) => Math.max(1, Math.round((l.pct / sumPct) * totalBlocks)));
   let diff = counts.reduce((a, b) => a + b, 0) - totalBlocks;
   while (diff !== 0) {
-    // Adjust largest language bucket so total blocks == 44
     let maxIdx = 0;
     for (let i = 1; i < counts.length; i += 1) {
       if (counts[i] > counts[maxIdx]) maxIdx = i;
@@ -178,27 +161,32 @@ function renderLanguagesCard(gh, theme) {
     }
   }
 
+  // Lossless batching: 1 path per language + 1 shared highlight path + 1 shared shadow path
   const barX = x + 19;
   const barY = y + 48;
-  const blockColors = [];
+  let blockIdx = 0;
+  let hiPath = '';
+  let shPath = '';
+  const langPaths = [];
+
   for (let i = 0; i < top.length; i += 1) {
-    for (let k = 0; k < counts[i]; k += 1) {
-      blockColors.push(top[i].color);
+    let colPath = '';
+    for (let k = 0; k < counts[i] && blockIdx < totalBlocks; k += 1) {
+      const bx = barX + blockIdx * 8;
+      colPath += `M${bx},${barY}h6v12h-6z`;
+      hiPath += `M${bx},${barY}h6v2h-6z`;
+      shPath += `M${bx},${barY + 10}h6v2h-6z`;
+      blockIdx += 1;
+    }
+    if (colPath) {
+      langPaths.push(`<path d="${colPath}" fill="${escapeXml(top[i].color)}"/>`);
     }
   }
 
-  const blocksSvg = blockColors
-    .slice(0, totalBlocks)
-    .map((col, idx) => {
-      const bx = barX + idx * 8;
-      const safeCol = escapeXml(col);
-      return (
-        `<rect x="${bx}" y="${barY}" width="6" height="12" fill="${safeCol}"/>` +
-        `<rect x="${bx}" y="${barY}" width="6" height="2" fill="#ffffff" opacity="0.28"/>` +
-        `<rect x="${bx}" y="${barY + 10}" width="6" height="2" fill="#000000" opacity="0.25"/>`
-      );
-    })
-    .join('');
+  const blocksSvg =
+    langPaths.join('') +
+    `<path d="${hiPath}" fill="#fff" opacity="0.28"/>` +
+    `<path d="${shPath}" fill="#000" opacity="0.25"/>`;
 
   const colXs = [x + 18, x + 204];
   const pctXs = [x + 184, x + 372];
@@ -213,13 +201,13 @@ function renderLanguagesCard(gh, theme) {
       const px = pctXs[col];
       const name = lang.name.length > 11 ? `${lang.name.slice(0, 10)}.` : lang.name;
       const safeCol = escapeXml(lang.color);
-      return `
-        <rect x="${lx + 1}" y="${ly - 10}" width="8" height="8" fill="#000000" opacity="0.4"/>
-        <rect x="${lx}" y="${ly - 11}" width="8" height="8" fill="${safeCol}"/>
-        <rect x="${lx}" y="${ly - 11}" width="3" height="2" fill="#ffffff" opacity="0.4"/>
-        <text x="${lx + 14}" y="${ly}" font-family="'VT', monospace" font-size="21" fill="${theme.text}">${escapeXml(name)}</text>
-        <text x="${px}" y="${ly}" text-anchor="end" font-family="'VT', monospace" font-size="20" fill="${theme.accentAlt}">${lang.pct}%</text>
-      `;
+      return (
+        `<rect x="${lx + 1}" y="${ly - 10}" width="8" height="8" fill="#000" opacity="0.4"/>` +
+        `<rect x="${lx}" y="${ly - 11}" width="8" height="8" fill="${safeCol}"/>` +
+        `<rect x="${lx}" y="${ly - 11}" width="3" height="2" fill="#fff" opacity="0.4"/>` +
+        `<text class="fv" x="${lx + 14}" y="${ly}" font-size="21" fill="${theme.text}">${escapeXml(name)}</text>` +
+        `<text class="fv" x="${px}" y="${ly}" text-anchor="end" font-size="20" fill="${theme.accentAlt}">${lang.pct}%</text>`
+      );
     })
     .join('');
 
@@ -227,7 +215,7 @@ function renderLanguagesCard(gh, theme) {
     <rect x="${barX - 3}" y="${barY - 3}" width="356" height="18" fill="${theme.billboardBg}"/>
     <rect x="${barX - 3}" y="${barY - 3}" width="356" height="2" fill="${theme.panelBorder}"/>
     <rect x="${barX - 3}" y="${barY + 13}" width="356" height="2" fill="${theme.billboardBorder}" opacity="0.5"/>
-    <g class="grow" style="animation-delay:6.0s">${blocksSvg}</g>
+    <g class="grow" style="animation-delay:6s">${blocksSvg}</g>
     ${legend}
   `;
 
@@ -240,41 +228,34 @@ function renderLeetcodeCard(lc, theme, config) {
   const w = 390;
   const h = 156;
 
-  const iconSvg =
-    `<rect x="${x + 14}" y="${y + 11}" width="10" height="7" fill="#ffc01e"/>` +
-    `<rect x="${x + 17}" y="${y + 18}" width="4" height="4" fill="#ffc01e"/>` +
-    `<rect x="${x + 15}" y="${y + 22}" width="8" height="2" fill="#ffc01e"/>`;
+  const iconSvg = `<path d="M${x + 14},${y + 11}h10v7h-10zM${x + 17},${y + 18}h4v4h-4zM${x + 15},${y + 22}h8v2h-8z" fill="#ffc01e"/>`;
 
   const hasValidRank = lc?.ranking != null && lc.ranking < 5000000;
   const handleLabel = hasValidRank
     ? `${config.leetcode} · #${formatNum(lc.ranking)}`
     : config.leetcode;
-  const headerRight = `<text x="${x + w - 14}" y="${y + 23}" text-anchor="end" font-family="'VT', monospace" font-size="19" fill="${theme.textDim}">${escapeXml(handleLabel)}</text>`;
+  const headerRight = `<text class="fv" x="${x + w - 14}" y="${y + 23}" text-anchor="end" font-size="19" fill="${theme.textDim}">${escapeXml(handleLabel)}</text>`;
 
   if (!lc) {
-    const empty = `<text x="${x + w / 2}" y="${y + 100}" text-anchor="middle" font-family="'PS2P', monospace" font-size="20" fill="${theme.textDim}">--</text>`;
+    const empty = `<text class="fp" x="${x + w / 2}" y="${y + 100}" text-anchor="middle" font-size="20" fill="${theme.textDim}">--</text>`;
     return pixelBox({ x, y, w, h, title: 'LEETCODE · DSA', theme, iconSvg, delaySec: '5.9', headerRight, body: empty });
   }
 
   const solvedStr = formatNum(lc.solved ?? 0);
   const totalStr = formatNum(lc.totalQuestions ?? 0);
 
-  // Left: 3D recessed pixel badge cartridge (replaces smooth donut circle)
   const bx = x + 16;
   const by = y + 48;
   const bw = 102;
   const bh = 94;
   const badgeSvg = `
     <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${theme.billboardBg}"/>
-    <rect x="${bx}" y="${by}" width="${bw}" height="2" fill="#000000" opacity="0.5"/>
-    <rect x="${bx}" y="${by}" width="2" height="${bh}" fill="#000000" opacity="0.5"/>
-    <rect x="${bx}" y="${by + bh - 2}" width="${bw}" height="2" fill="${theme.panelBorder}"/>
-    <rect x="${bx + bw - 2}" y="${by}" width="2" height="${bh}" fill="${theme.panelBorder}"/>
-    <rect x="${bx + 5}" y="${by + 5}" width="3" height="3" fill="${theme.accent}"/>
-    <rect x="${bx + bw - 8}" y="${by + 5}" width="3" height="3" fill="${theme.accent}"/>
-    <text x="${bx + bw / 2}" y="${by + 42}" text-anchor="middle" font-family="'PS2P', monospace" font-size="20" fill="${theme.text}">${escapeXml(solvedStr)}</text>
-    <text x="${bx + bw / 2}" y="${by + 64}" text-anchor="middle" font-family="'VT', monospace" font-size="19" fill="${theme.accent}">SOLVED</text>
-    <text x="${bx + bw / 2}" y="${by + 83}" text-anchor="middle" font-family="'VT', monospace" font-size="17" fill="${theme.textDim}">/${escapeXml(totalStr)}</text>
+    <path d="M${bx},${by}h${bw}v2h-${bw - 2}v${bh - 2}h-2z" fill="#000" opacity="0.5"/>
+    <path d="M${bx},${by + bh - 2}h${bw - 2}v-${bh - 2}h2v${bh}h-${bw}z" fill="${theme.panelBorder}"/>
+    <path d="M${bx + 5},${by + 5}h3v3h-3zM${bx + bw - 8},${by + 5}h3v3h-3z" fill="${theme.accent}"/>
+    <text class="fp" x="${bx + bw / 2}" y="${by + 42}" text-anchor="middle" font-size="20" fill="${theme.text}">${escapeXml(solvedStr)}</text>
+    <text class="fv" x="${bx + bw / 2}" y="${by + 64}" text-anchor="middle" font-size="19" fill="${theme.accent}">SOLVED</text>
+    <text class="fv" x="${bx + bw / 2}" y="${by + 83}" text-anchor="middle" font-size="17" fill="${theme.textDim}">/${escapeXml(totalStr)}</text>
   `;
 
   const tiers = [
@@ -283,31 +264,36 @@ function renderLeetcodeCard(lc, theme, config) {
     { label: 'HARD', count: lc.hard ?? 0, total: lc.hardTotal ?? 1, color: '#ef4743', ry: y + 128 },
   ];
 
+  // Lossless batching of 24x3 segmented meter blocks into compact paths
   const segments = 24;
+  let trackPath = '';
+  let hiPath = '';
   const rows = tiers
     .map((t) => {
       const ratio = t.count / Math.max(1, t.total);
       const filled = t.count > 0 ? Math.max(1, Math.min(segments, Math.round(ratio * segments))) : 0;
-      const segs = [];
+      let fillPath = '';
+      const sy = t.ry + 6;
       for (let i = 0; i < segments; i += 1) {
         const sx = x + 132 + i * 10;
-        const sy = t.ry + 6;
         if (i < filled) {
-          segs.push(
-            `<rect x="${sx}" y="${sy}" width="8" height="8" fill="${t.color}"/>` +
-              `<rect x="${sx}" y="${sy}" width="8" height="2" fill="#ffffff" opacity="0.28"/>`
-          );
+          fillPath += `M${sx},${sy}h8v8h-8z`;
+          hiPath += `M${sx},${sy}h8v2h-8z`;
         } else {
-          segs.push(`<rect x="${sx}" y="${sy}" width="8" height="8" fill="${theme.barTrack}"/>`);
+          trackPath += `M${sx},${sy}h8v8h-8z`;
         }
       }
-      return `
-        <text x="${x + 132}" y="${t.ry}" font-family="'VT', monospace" font-size="20" fill="${t.color}">${t.label}</text>
-        <text x="${x + 372}" y="${t.ry}" text-anchor="end" font-family="'VT', monospace" font-size="19" fill="${theme.text}">${t.count}<tspan fill="${theme.textDim}">/${t.total}</tspan></text>
-        ${segs.join('')}
-      `;
+      return (
+        `<text class="fv" x="${x + 132}" y="${t.ry}" font-size="20" fill="${t.color}">${t.label}</text>` +
+        `<text class="fv" x="${x + 372}" y="${t.ry}" text-anchor="end" font-size="19" fill="${theme.text}">${t.count}<tspan fill="${theme.textDim}">/${t.total}</tspan></text>` +
+        (fillPath ? `<path d="${fillPath}" fill="${t.color}"/>` : '')
+      );
     })
     .join('');
+
+  const barsOverlay =
+    (trackPath ? `<path d="${trackPath}" fill="${theme.barTrack}"/>` : '') +
+    (hiPath ? `<path d="${hiPath}" fill="#fff" opacity="0.28"/>` : '');
 
   return pixelBox({
     x,
@@ -319,7 +305,7 @@ function renderLeetcodeCard(lc, theme, config) {
     iconSvg,
     delaySec: '5.9',
     headerRight,
-    body: `${badgeSvg}${rows}`,
+    body: `${badgeSvg}${barsOverlay}${rows}`,
   });
 }
 
@@ -330,17 +316,14 @@ function renderDeckFooter({ data, clock, theme, config }) {
     .map((label, idx) => {
       const chipW = Math.max(58, label.length * 10 + 34);
       const dotColor = chipColors[idx % chipColors.length];
-      const chip = `<g>
-        <rect x="${curX + 3}" y="1147" width="${chipW}" height="24" fill="#000000" opacity="0.4"/>
-        <rect x="${curX}" y="1144" width="${chipW}" height="24" fill="${theme.panelBg}"/>
-        <rect x="${curX}" y="1144" width="${chipW}" height="2" fill="${theme.billboardBorder}"/>
-        <rect x="${curX}" y="1144" width="2" height="24" fill="${theme.billboardBorder}"/>
-        <rect x="${curX}" y="1166" width="${chipW}" height="2" fill="${theme.panelBorder}"/>
-        <rect x="${curX + chipW - 2}" y="1144" width="2" height="24" fill="${theme.panelBorder}"/>
-        <rect x="${curX + 9}" y="1153" width="6" height="6" fill="${dotColor}"/>
-        <rect x="${curX + 9}" y="1153" width="2" height="2" fill="#ffffff" opacity="0.45"/>
-        <text x="${curX + 22}" y="1162" font-family="'VT', monospace" font-size="20" fill="${theme.text}">${escapeXml(label)}</text>
-      </g>`;
+      const chip =
+        `<rect x="${curX + 3}" y="1147" width="${chipW}" height="24" fill="#000" opacity="0.4"/>` +
+        `<rect x="${curX}" y="1144" width="${chipW}" height="24" fill="${theme.panelBg}"/>` +
+        `<path d="M${curX},1144h${chipW}v2h-${chipW - 2}v22h-2z" fill="${theme.billboardBorder}"/>` +
+        `<path d="M${curX},1166h${chipW - 2}v-22h2v24h-${chipW}z" fill="${theme.panelBorder}"/>` +
+        `<rect x="${curX + 9}" y="1153" width="6" height="6" fill="${dotColor}"/>` +
+        `<rect x="${curX + 9}" y="1153" width="2" height="2" fill="#fff" opacity="0.45"/>` +
+        `<text class="fv" x="${curX + 22}" y="1162" font-size="20" fill="${theme.text}">${escapeXml(label)}</text>`;
       curX += chipW + 10;
       return chip;
     })
@@ -353,10 +336,7 @@ function renderDeckFooter({ data, clock, theme, config }) {
   const prefix = extras.length > 0 ? `${extras.join(' · ')} · ` : '';
   const rightText = `${prefix}updated ${clock.label} IST · github.com/${config.username}`;
 
-  return `<g class="deck-footer">
-    ${chips}
-    <text x="1180" y="1162" text-anchor="end" font-family="'VT', monospace" font-size="20" fill="${theme.textDim}">${escapeXml(rightText)}</text>
-  </g>`;
+  return `<g class="deck-footer">${chips}<text class="fv" x="1180" y="1162" text-anchor="end" font-size="20" fill="${theme.textDim}">${escapeXml(rightText)}</text></g>`;
 }
 
 export function renderDeck({ data, clock, theme, config }) {

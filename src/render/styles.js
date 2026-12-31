@@ -25,15 +25,49 @@ function buildIsoTierRules(theme) {
       `.t${idx + 1}{fill:${t.top};}.l${idx + 1}{fill:${t.left};}.r${idx + 1}{fill:${t.right};}.i${idx + 1}{fill:${t.inner};}`
   );
   if (theme) {
-    rules.push(`.wo{fill:${theme.windowOff};}.wn{fill:${theme.windowOn};}.wa{fill:${theme.windowOnAlt};}`);
+    rules.push(
+      `.wo{fill:${theme.windowOff};}.wn{fill:${theme.windowOn};}.wa{fill:${theme.windowOnAlt};}`,
+      `.psel{fill:${theme.accentAlt};}.pstem{fill:none;stroke:${theme.accentAlt};stroke-width:2;}`,
+      `.pt,.pc,.pr,.pn{font-family:'VT',monospace;}`,
+      `.pt{font-size:17px;fill:${theme.accent};}.pc{font-size:17px;fill:${theme.accentAlt};text-anchor:end;}`,
+      `.pr{font-size:18px;fill:${theme.text};}.pn{font-size:18px;fill:${theme.accentAlt};text-anchor:end;}.pb{fill:${theme.accent};}`
+    );
   }
   return rules.join('\n  ');
 }
 
-export function renderStyles(theme) {
-  return `
+function buildWeekDelayRules() {
+  const out = [];
+  for (let w = 0; w < 53; w += 1) {
+    out.push(`.w${w}{animation-delay:${Number((5.4 + w * 0.03).toFixed(2))}s}`);
+  }
+  return out.join('');
+}
+
+function buildPopupFocusRules(activeCount) {
+  if (!activeCount || activeCount <= 0) return '';
+  const focusPop = [];
+  for (let i = 0; i < activeCount; i += 1) {
+    focusPop.push(`.b${i}:focus~.p${i}`);
+  }
+  return `${focusPop.join(',')}{opacity:1;}`;
+}
+
+function minifyCss(css) {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}:;,])\s*/g, '$1')
+    .replace(/;}/g, '}')
+    .trim();
+}
+
+export function renderStyles(theme, activeCount = 0) {
+  return minifyCss(`
   svg { display: block; }
   text { user-select: none; }
+  .fp { font-family: 'PS2P', monospace; }
+  .fv { font-family: 'VT', monospace; }
 
   /* Intro: Sky & celestial fade in */
   .sky-layer { animation: fadeIn 0.8s ease-out 0s both; }
@@ -58,13 +92,24 @@ export function renderStyles(theme) {
   .bb-sub { animation: fadeIn 0.55s ease-out 4.8s both; }
   .bb-focus { animation: fadeIn 0.55s ease-out 5.2s both; }
 
-  /* Intro: 3D Pixel Deck boxes, isometric pixel buildings, language meter, footer */
+  /* Intro: 3D Pixel Deck boxes, interactive isometric pixel buildings, language meter, footer */
   .card { animation: cardIn 0.5s steps(6, end) both; }
   .bx {
     transform-box: fill-box;
     transform-origin: 50% 100%;
     animation: rise3d 0.5s steps(6, end) both;
+    cursor: pointer;
+    outline: none;
   }
+  .bx:hover path { filter: brightness(1.15); }
+  .bx:focus path { filter: brightness(1.24); }
+  .hb, .dp-bg { fill: #000; opacity: 0; outline: none; }
+  .dp { opacity: 0; pointer-events: none; }
+  .dp-hint { animation: twinkle 2.4s ease-in-out infinite alternate; pointer-events: none; }
+  .bx:focus ~ .dp-hint { opacity: 0; animation: none; }
+  ${buildWeekDelayRules()}
+  ${buildPopupFocusRules(activeCount)}
+
   .grow {
     transform-box: fill-box;
     transform-origin: 0% 50%;
@@ -192,5 +237,5 @@ export function renderStyles(theme) {
     * { animation: none !important; }
     .shooting-star, .fw, .wing-down { opacity: 0 !important; }
   }
-`;
+`);
 }
