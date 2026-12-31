@@ -9,6 +9,10 @@ import { renderBanner } from '../src/render/index.js';
 const PHASE_HOURS = { dawn: 6, day: 12, sunset: 18, night: 22 };
 
 test('renders safe, bounded SVG for every phase with mock data', () => {
+  const expectedActive = MOCK_DATA.github.calendar
+    .flat()
+    .filter((d) => d.count > 0).length;
+
   for (const phase of PHASES) {
     const clock = getClock(new Date('2026-06-15T12:00:00Z'), {
       hour: PHASE_HOURS[phase],
@@ -32,14 +36,24 @@ test('renders safe, bounded SVG for every phase with mock data', () => {
       `${phase}: unexpected http references: ${httpMatches.join(', ')}`
     );
 
-    // Size budget < 250 KB
+    // Size budget < 300 KB
     const bytes = Buffer.byteLength(svg, 'utf-8');
-    assert.ok(bytes < 250_000, `${phase}: SVG size ${bytes} >= 250000 bytes`);
+    assert.ok(bytes < 300_000, `${phase}: SVG size ${bytes} >= 300000 bytes`);
 
-    // Contains typed characters of RITIK RAJ as individual <text> nodes
+    // Contains typed characters of RITIK RAJ as individual <text> nodes, and no cursor
     for (const ch of ['R', 'I', 'T', 'K', 'A', 'J']) {
       assert.ok(svg.includes(`>${ch}</text>`), `${phase}: missing typed char ${ch}`);
     }
+    assert.equal(svg.includes('class="cursor"'), false, `${phase}: cursor must be removed`);
+    assert.equal(svg.includes('>_<'), false, `${phase}: underscore cursor must be removed`);
+
+    // Isometric 3D building count matches active calendar days
+    const bxMatches = svg.match(/class="bx"/g) ?? [];
+    assert.equal(
+      bxMatches.length,
+      expectedActive,
+      `${phase}: expected ${expectedActive} class="bx" buildings, got ${bxMatches.length}`
+    );
 
     // Stars and followers are absent when 0
     assert.equal(svg.includes('STARS'), false, `${phase}: STARS should be hidden when 0`);
@@ -62,8 +76,8 @@ test('shows stars and followers automatically once above 0', () => {
     theme: getTheme('night'),
     config: CONFIG,
   });
-  assert.ok(svg.includes('STARS 12'));
-  assert.ok(svg.includes('FOLLOWERS 5'));
+  assert.ok(svg.includes('12 STARS'));
+  assert.ok(svg.includes('5 FOLLOWERS'));
 });
 
 test('handles null leetcode and null github gracefully with -- fallback', () => {
@@ -105,4 +119,46 @@ test('hides placeholder LeetCode ranking >= 5,000,000 while showing real ranking
     config: CONFIG,
   });
   assert.ok(rankedSvg.includes('#412,890'));
+});
+
+test('stress test: 53 full weeks x 7 days (371 active buildings) stays under 450 KB', () => {
+  const startMs = Date.UTC(2025, 11, 28);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const fullCalendar = [];
+  let total = 0;
+
+  for (let w = 0; w < 53; w += 1) {
+    const week = [];
+    for (let d = 0; d < 7; d += 1) {
+      const count = ((w * 7 + d) % 20) + 1;
+      total += count;
+      const iso = new Date(startMs + (w * 7 + d) * dayMs).toISOString().slice(0, 10);
+      week.push({ date: iso, count, weekday: d });
+    }
+    fullCalendar.push(week);
+  }
+
+  const stressData = {
+    ...MOCK_DATA,
+    github: {
+      ...MOCK_DATA.github,
+      calendar: fullCalendar,
+      contributionsYear: total,
+      peak: { count: 20, date: fullCalendar[2][5].date },
+    },
+  };
+
+  const clock = getClock(new Date(), { hour: 22, phase: 'night' });
+  const svg = renderBanner({
+    data: stressData,
+    clock,
+    theme: getTheme('night'),
+    config: CONFIG,
+  });
+
+  const bxMatches = svg.match(/class="bx"/g) ?? [];
+  assert.equal(bxMatches.length, 371);
+
+  const bytes = Buffer.byteLength(svg, 'utf-8');
+  assert.ok(bytes < 450_000, `stress SVG size ${bytes} >= 450000 bytes`);
 });

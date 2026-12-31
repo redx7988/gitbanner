@@ -27,8 +27,6 @@ export function renderBillboard({ theme, config }) {
     })
     .filter(Boolean)
     .join('\n    ');
-  const cursorX = startX + chars.length * charAdvance;
-  const cursorDelay = (3.6 + chars.length * 0.12).toFixed(2);
 
   // Pixel play/arrow icon (▶) drawn with crisp rects — no emoji
   const focusText = escapeXml(config.focus);
@@ -79,7 +77,6 @@ export function renderBillboard({ theme, config }) {
 
     <!-- Typed Name (separate <text> per char) -->
     ${typedChars}
-    <text class="cursor" x="${cursorX}" y="132" font-family="'PS2P', monospace" font-size="44" fill="${theme.accent}" style="animation-delay:${cursorDelay}s">_</text>
 
     <!-- Title line -->
     <text class="bb-sub" x="600" y="176" text-anchor="middle" font-family="'VT', monospace" font-size="27" fill="${theme.textDim}">${titleText}</text>

@@ -1,3 +1,6 @@
+import { mulberry32 } from '../render/util.js';
+import { findPeakDay } from './github.js';
+
 // Deterministic mock data matching redx7988's sparse ~80-contribution year
 const MOCK_WEEKS = [
   0, 0, 1, 0, 0, 2, 0, 0, 0, 6, 1, 0, 0,
@@ -6,11 +9,43 @@ const MOCK_WEEKS = [
   1, 0, 0, 1, 0, 0, 2, 1, 0, 0, 3, 2, 1, 9,
 ];
 
+function buildMockCalendar() {
+  const rng = mulberry32(777);
+  const startMs = Date.UTC(2025, 11, 28); // Sunday 2025-12-28
+  const dayMs = 24 * 60 * 60 * 1000;
+  const calendar = [];
+
+  for (let w = 0; w < MOCK_WEEKS.length; w += 1) {
+    const numDays = w === MOCK_WEEKS.length - 1 ? 5 : 7;
+    const counts = Array(numDays).fill(0);
+    let remaining = MOCK_WEEKS[w];
+    while (remaining > 0) {
+      const d = Math.floor(rng() * numDays);
+      counts[d] += 1;
+      remaining -= 1;
+    }
+
+    const week = [];
+    for (let d = 0; d < numDays; d += 1) {
+      const dt = new Date(startMs + (w * 7 + d) * dayMs);
+      const iso = dt.toISOString().slice(0, 10);
+      week.push({ date: iso, count: counts[d], weekday: d });
+    }
+    calendar.push(week);
+  }
+  return calendar;
+}
+
+const MOCK_CALENDAR = buildMockCalendar();
+const MOCK_PEAK = findPeakDay(MOCK_CALENDAR);
+
 export const MOCK_DATA = {
   github: {
     name: 'RITIK RAJ',
     weeks: MOCK_WEEKS,
-    days: [],
+    days: MOCK_CALENDAR.flat().map(({ date, count }) => ({ date, count })),
+    calendar: MOCK_CALENDAR,
+    peak: MOCK_PEAK,
     contributionsYear: 80,
     totalCommits: 184,
     streaks: {

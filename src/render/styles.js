@@ -30,7 +30,7 @@ export function renderStyles() {
   /* Intro: Far skyline slides up */
   .far-skyline { animation: slideUpFar 0.65s steps(8, end) 0.4s both; }
 
-  /* Intro: 53 buildings rise from ground */
+  /* Intro: 53 hero buildings rise from ground */
   .b {
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -43,13 +43,37 @@ export function renderStyles() {
   /* Intro: Billboard drops in, name types, subtitle & focus fade in */
   .billboard { animation: drop 0.5s steps(6, end) 3.4s both; }
   .ch { animation: type 0.3s linear both; }
-  .cursor { animation: blink 0.85s steps(2, end) infinite both; }
   .bb-sub { animation: fadeIn 0.55s ease-out 4.8s both; }
   .bb-focus { animation: fadeIn 0.55s ease-out 5.2s both; }
 
-  /* Intro: Panels & footer slide up */
-  .panel { animation: slideUp 0.55s steps(6, end) both; }
-  .footer-layer { animation: fadeIn 0.5s ease-out 6.5s both; }
+  /* Intro: AI Deck cards, 3D city bars, stacked bar, ring, footer */
+  .card { animation: cardIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .bx {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: rise3d 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .grow {
+    transform-box: fill-box;
+    transform-origin: 0% 50%;
+    animation: growX 0.8s ease-out both;
+  }
+  .spin {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: spinIn 0.9s ease-out both;
+  }
+  .deck-footer { animation: fadeIn 0.5s ease-out 6.6s both; }
+
+  /* Ambient: AI deck pulse & scan shimmer */
+  .pulse { animation: pulse 1.8s ease-in-out infinite; }
+  .scan { animation: scan 7s linear 7.5s infinite both; }
+
+  /* Isometric 3D building face palette (levels 1-4) */
+  .t1 { fill: #67e8f9; } .l1 { fill: #22b8cf; } .r1 { fill: #0e7490; }
+  .t2 { fill: #60a5fa; } .l2 { fill: #3b82f6; } .r2 { fill: #1d4ed8; }
+  .t3 { fill: #a78bfa; } .l3 { fill: #8b5cf6; } .r3 { fill: #6d28d9; }
+  .t4 { fill: #f0abfc; } .l4 { fill: #d946ef; } .r4 { fill: #a21caf; }
 
   /* Ambient: Stars & flickering windows */
   .star { animation: twinkle 3s ease-in-out infinite alternate; }
@@ -107,13 +131,29 @@ export function renderStyles() {
     0%, 35% { opacity: 0; }
     45%, 100% { opacity: 1; }
   }
-  @keyframes blink {
-    0%, 49% { opacity: 0; }
-    50%, 100% { opacity: 1; }
-  }
-  @keyframes slideUp {
-    from { opacity: 0; transform: translateY(40px); }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(24px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes rise3d {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+  @keyframes growX {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes spinIn {
+    from { opacity: 0; transform: rotate(-120deg); }
+    to { opacity: 1; transform: rotate(0deg); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @keyframes scan {
+    from { transform: translateX(0); }
+    to { transform: translateX(1050px); }
   }
   @keyframes twinkle {
     0% { opacity: 0.25; }
@@ -161,7 +201,7 @@ export function renderStyles() {
 
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; }
-    .shooting-star, .fw, .wing-down { opacity: 0 !important; }
+    .shooting-star, .fw, .wing-down, .scan { opacity: 0 !important; }
   }
 `;
 }

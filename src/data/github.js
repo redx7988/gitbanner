@@ -73,6 +73,31 @@ export function aggregateLanguages(repoNodes) {
     }));
 }
 
+export function buildCalendar(rawWeeks) {
+  if (!Array.isArray(rawWeeks) || rawWeeks.length === 0) return [];
+  return rawWeeks.slice(-53).map((w) =>
+    (w?.contributionDays ?? []).map((d, idx) => ({
+      date: d.date,
+      count: d.contributionCount ?? 0,
+      weekday: typeof d.weekday === 'number' ? d.weekday : idx,
+    }))
+  );
+}
+
+export function findPeakDay(calendar) {
+  if (!Array.isArray(calendar)) return null;
+  let peak = null;
+  for (const week of calendar) {
+    for (const day of week) {
+      const count = day?.count ?? 0;
+      if (count > 0 && (!peak || count >= peak.count)) {
+        peak = { count, date: day.date };
+      }
+    }
+  }
+  return peak;
+}
+
 export function buildGithubQuery(joinedYear, currentYear = new Date().getUTCFullYear()) {
   const startYear = Math.min(joinedYear, currentYear);
   const yearAliases = [];
@@ -111,6 +136,7 @@ export function buildGithubQuery(joinedYear, currentYear = new Date().getUTCFull
             contributionDays {
               contributionCount
               date
+              weekday
             }
           }
         }
@@ -151,9 +177,9 @@ export async function fetchGithub(token, username, joinedYear = 2022, { signal }
 
   const cal = user.contributionsCollection?.contributionCalendar;
   const rawWeeks = cal?.weeks ?? [];
-  const weeks = rawWeeks.slice(-53).map((w) =>
-    (w.contributionDays ?? []).reduce((sum, d) => sum + (d.contributionCount ?? 0), 0)
-  );
+  const calendar = buildCalendar(rawWeeks);
+  const peak = findPeakDay(calendar);
+  const weeks = calendar.map((w) => w.reduce((sum, d) => sum + d.count, 0));
   const days = rawWeeks.flatMap((w) =>
     (w.contributionDays ?? []).map((d) => ({
       date: d.date,
@@ -178,6 +204,8 @@ export async function fetchGithub(token, username, joinedYear = 2022, { signal }
     name: user.name || username,
     weeks,
     days,
+    calendar,
+    peak,
     contributionsYear: cal?.totalContributions ?? 0,
     totalCommits,
     streaks: computeStreaks(days, todayISO),

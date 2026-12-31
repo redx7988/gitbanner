@@ -1,31 +1,45 @@
 #!/usr/bin/env python3
-"""Download and subset Press Start 2P and VT323 to base64 woff2 CSS."""
+"""Download, instance (for variable fonts), and subset fonts to base64 woff2 CSS."""
 
 import base64
 import io
-import os
 import pathlib
 import sys
 import urllib.request
 from fontTools.subset import Options, Subsetter, parse_unicodes
 from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT / "scripts" / ".fontcache"
 OUT_FILE = ROOT / "src" / "render" / "fonts.js"
 
-UNICODES = "U+0020-007E,U+00B7,U+2022,U+2192,U+25B6"
+UNICODES = "U+0020-007E,U+00B7,U+2022,U+2026,U+2192,U+25B6"
 
 FONTS = [
     (
         "PS2P",
         "PressStart2P-Regular.ttf",
         "https://github.com/google/fonts/raw/main/ofl/pressstart2p/PressStart2P-Regular.ttf",
+        None,
     ),
     (
         "VT",
         "VT323-Regular.ttf",
         "https://github.com/google/fonts/raw/main/ofl/vt323/VT323-Regular.ttf",
+        None,
+    ),
+    (
+        "SG",
+        "SpaceGrotesk-wght.ttf",
+        "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+        600,
+    ),
+    (
+        "JB",
+        "JetBrainsMono-wght.ttf",
+        "https://github.com/google/fonts/raw/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+        500,
     ),
 ]
 
@@ -39,8 +53,10 @@ def download(url: str, dest: pathlib.Path) -> pathlib.Path:
     return dest
 
 
-def subset_to_woff2_b64(ttf_path: pathlib.Path) -> str:
+def subset_to_woff2_b64(ttf_path: pathlib.Path, weight: int | None) -> str:
     font = TTFont(str(ttf_path))
+    if weight is not None:
+        instancer.instantiateVariableFont(font, {"wght": weight}, inplace=True)
     options = Options()
     options.flavor = "woff2"
     options.desubroutinize = True
@@ -52,20 +68,19 @@ def subset_to_woff2_b64(ttf_path: pathlib.Path) -> str:
     subsetter.subset(font)
     buf = io.BytesIO()
     font.save(buf)
-    data = buf.getvalue()
-    return base64.b64encode(data).decode("ascii")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def main() -> int:
     rules = []
-    for family, filename, url in FONTS:
+    for family, filename, url, weight in FONTS:
         ttf_path = download(url, CACHE_DIR / filename)
-        b64 = subset_to_woff2_b64(ttf_path)
+        b64 = subset_to_woff2_b64(ttf_path, weight)
         rules.append(
             f"@font-face{{font-family:'{family}';font-style:normal;font-weight:400;"
             f"src:url(data:font/woff2;base64,{b64}) format('woff2');}}"
         )
-        print(f"Embedded {family}: {len(b64)} base64 chars", file=sys.stderr)
+        print(f"Embedded {family} (instanced={weight or 400}): {len(b64)} base64 chars", file=sys.stderr)
 
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     css = "\n".join(rules)
