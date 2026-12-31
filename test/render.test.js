@@ -47,6 +47,12 @@ test('renders safe, bounded SVG for every phase with mock data', () => {
     assert.equal(svg.includes('class="cursor"'), false, `${phase}: cursor must be removed`);
     assert.equal(svg.includes('>_<'), false, `${phase}: underscore cursor must be removed`);
 
+    // Pure pixel-art rendering: no AI scan wave, no geometricPrecision override, no blur filter
+    assert.equal(svg.includes('class="scan"'), false, `${phase}: scan wave must be absent`);
+    assert.equal(svg.includes('scanGrad'), false, `${phase}: scanGrad must be absent`);
+    assert.equal(svg.includes('geometricPrecision'), false, `${phase}: must remain crispEdges pixel art`);
+    assert.equal(svg.includes('feGaussianBlur'), false, `${phase}: must not use smooth blur filter`);
+
     // Isometric 3D building count matches active calendar days
     const bxMatches = svg.match(/class="bx"/g) ?? [];
     assert.equal(

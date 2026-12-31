@@ -1,5 +1,5 @@
-import { escapeXml, formatNum } from './util.js';
-import { card } from './deck.js';
+import { escapeXml, formatNum, mulberry32 } from './util.js';
+import { pixelBox } from './deck.js';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -14,69 +14,180 @@ function formatShortDate(iso) {
   return `${MONTHS[m]} ${d}`;
 }
 
-function f1(n) {
-  return n.toFixed(1);
+function rInt(n) {
+  return Math.round(n);
 }
 
-export function renderIsoCity({ data, x = 20, y = 628, w = 756, h = 500 }) {
+/**
+ * Render an isometric 3D prism with integer pixel coordinates for authentic crispEdges pixel art.
+ * Base corners: A (back), B = A + Wv (right), C = A + Wv + Dv (front), E = A + Dv (left).
+ */
+function buildPrismPaths(ax, ay, wx, wy, dx, dy, h, lvl, withRecessedRoof = false) {
+  const bx = ax + wx;
+  const by = ay + wy;
+  const cx = ax + wx + dx;
+  const cy = ay + wy + dy;
+  const ex = ax + dx;
+  const ey = ay + dy;
+
+  const ay2 = ay - h;
+  const by2 = by - h;
+  const cy2 = cy - h;
+  const ey2 = ey - h;
+
+  const ih = rInt(h);
+  const leftD = `M${rInt(ex)},${rInt(ey)}L${rInt(cx)},${rInt(cy)}v-${ih}L${rInt(ex)},${rInt(ey2)}Z`;
+  const rightD = `M${rInt(bx)},${rInt(by)}L${rInt(cx)},${rInt(cy)}v-${ih}L${rInt(bx)},${rInt(by2)}Z`;
+  const topD = `M${rInt(ax)},${rInt(ay2)}L${rInt(bx)},${rInt(by2)}L${rInt(cx)},${rInt(cy2)}L${rInt(ex)},${rInt(ey2)}Z`;
+
+  let innerSvg = '';
+  if (withRecessedRoof) {
+    const ins = 0.22;
+    const iax = ax + ins * (wx + dx);
+    const iay = ay2 + ins * (wy + dy);
+    const iwx = wx * (1 - 2 * ins);
+    const iwy = wy * (1 - 2 * ins);
+    const idx = dx * (1 - 2 * ins);
+    const idy = dy * (1 - 2 * ins);
+    const innerD =
+      `M${rInt(iax)},${rInt(iay)}` +
+      `L${rInt(iax + iwx)},${rInt(iay + iwy)}` +
+      `L${rInt(iax + iwx + idx)},${rInt(iay + iwy + idy)}` +
+      `L${rInt(iax + idx)},${rInt(iay + idy)}Z`;
+    innerSvg = `<path class="i${lvl}" d="${innerD}"/>`;
+  }
+
+  return (
+    `<path class="l${lvl}" d="${leftD}"/>` +
+    `<path class="r${lvl}" d="${rightD}"/>` +
+    `<path class="t${lvl}" d="${topD}"/>` +
+    innerSvg
+  );
+}
+
+/**
+ * Append isometric pixel windows on the front-left (E->C) and front-right (C->B) walls.
+ * Uses compact integer relative subpaths (`l2,1v3l-2,-1z` and `l2,-1v3l-2,1z`).
+ */
+function appendWallWindows(ax, ay, wx, wy, dx, dy, h, cols, rowStep, litProb, rng, buckets, skipUnlit = false) {
+  if (h < 13) return;
+  const ex = ax + dx;
+  const ey = ay + dy;
+  const cx = ax + wx + dx;
+  const cy = ay + wy + dy;
+
+  const uPositions = cols === 1 ? [0.36] : [0.17, 0.57];
+
+  for (let ry = 4; ry <= h - 5; ry += rowStep) {
+    // Front-left wall runs from E to C along (+wx, +wy)
+    for (const u of uPositions) {
+      const px = rInt(ex + u * wx);
+      const py = rInt(ey - h + ry + u * wy);
+      const sub = `M${px},${py}l2,1v3l-2,-1z`;
+      if (rng() < litProb) {
+        if (rng() > 0.28) buckets.on += sub;
+        else buckets.alt += sub;
+      } else if (!skipUnlit) {
+        buckets.off += sub;
+      }
+    }
+    // Front-right wall runs from C to B along (-dx, -dy)
+    for (const u of uPositions) {
+      const px = rInt(cx + u * -dx);
+      const py = rInt(cy - h + ry + u * -dy);
+      const sub = `M${px},${py}l2,-1v3l-2,1z`;
+      if (rng() < litProb) {
+        if (rng() > 0.28) buckets.on += sub;
+        else buckets.alt += sub;
+      } else if (!skipUnlit) {
+        buckets.off += sub;
+      }
+    }
+  }
+}
+
+export function renderIsoCity({ data, theme, x = 20, y = 628, w = 752, h = 500 }) {
   const gh = data?.github ?? null;
   const calendar = Array.isArray(gh?.calendar) ? gh.calendar : null;
 
-  // Isometric basis constants
-  const Wx = 11.5;
-  const Wy = 3.8;
-  const Dx = -9.5;
-  const Dy = 5.5;
-  const Ox = x + 84;
-  const Oy = y + 215;
+  // Pixel-friendly 2:1 / 2.6:1 isometric grid vectors
+  const Wx = 11.2;
+  const Wy = 4.2;
+  const Dx = -9.6;
+  const Dy = 4.8;
+  const Ox = x + 96;
+  const Oy = y + 202;
 
   const pt = (wk, dy) => ({
     x: Ox + wk * Wx + dy * Dx,
     y: Oy + wk * Wy + dy * Dy,
   });
 
-  // Base plane corners
+  // Base city block corners + 8px chunky 3D pixel foundation curb
   const P0 = pt(0, 0);
   const P1 = pt(53, 0);
   const P2 = pt(53, 7);
   const P3 = pt(0, 7);
 
-  const basePoly = `${f1(P0.x)},${f1(P0.y)} ${f1(P1.x)},${f1(P1.y)} ${f1(P2.x)},${f1(P2.y)} ${f1(P3.x)},${f1(P3.y)}`;
-  const slabLeft = `${f1(P3.x)},${f1(P3.y)} ${f1(P2.x)},${f1(P2.y)} ${f1(P2.x)},${f1(P2.y + 6)} ${f1(P3.x)},${f1(P3.y + 6)}`;
-  const slabRight = `${f1(P1.x)},${f1(P1.y)} ${f1(P2.x)},${f1(P2.y)} ${f1(P2.x)},${f1(P2.y + 6)} ${f1(P1.x)},${f1(P1.y + 6)}`;
+  const slabH = 8;
+  const basePoly = `${rInt(P0.x)},${rInt(P0.y)} ${rInt(P1.x)},${rInt(P1.y)} ${rInt(P2.x)},${rInt(P2.y)} ${rInt(P3.x)},${rInt(P3.y)}`;
+  const slabLeft = `${rInt(P3.x)},${rInt(P3.y)} ${rInt(P2.x)},${rInt(P2.y)} ${rInt(P2.x)},${rInt(P2.y + slabH)} ${rInt(P3.x)},${rInt(P3.y + slabH)}`;
+  const slabRight = `${rInt(P1.x)},${rInt(P1.y)} ${rInt(P2.x)},${rInt(P2.y)} ${rInt(P2.x)},${rInt(P2.y + slabH)} ${rInt(P1.x)},${rInt(P1.y + slabH)}`;
+  const curbLipLeft = `${rInt(P3.x)},${rInt(P3.y)} ${rInt(P2.x)},${rInt(P2.y)} ${rInt(P2.x)},${rInt(P2.y + 2)} ${rInt(P3.x)},${rInt(P3.y + 2)}`;
+  const curbLipRight = `${rInt(P1.x)},${rInt(P1.y)} ${rInt(P2.x)},${rInt(P2.y)} ${rInt(P2.x)},${rInt(P2.y + 2)} ${rInt(P1.x)},${rInt(P1.y + 2)}`;
 
-  // Grid lines as a single compact <path>
+  // Pixel lot grid lines
   let gridD = '';
   for (let wk = 0; wk <= 53; wk += 1) {
     const a = pt(wk, 0);
     const b = pt(wk, 7);
-    gridD += `M${f1(a.x)},${f1(a.y)}L${f1(b.x)},${f1(b.y)}`;
+    gridD += `M${rInt(a.x)},${rInt(a.y)}L${rInt(b.x)},${rInt(b.y)}`;
   }
   for (let dy = 0; dy <= 7; dy += 1) {
     const a = pt(0, dy);
     const b = pt(53, dy);
-    gridD += `M${f1(a.x)},${f1(a.y)}L${f1(b.x)},${f1(b.y)}`;
+    gridD += `M${rInt(a.x)},${rInt(a.y)}L${rInt(b.x)},${rInt(b.y)}`;
   }
 
-  const headerRight = `
-    <circle cx="${x + 558}" cy="${y + 22}" r="3.5" fill="#22d3ee" class="pulse" filter="url(#glow)"/>
-    <text x="${x + 736}" y="${y + 26}" text-anchor="end" font-family="'JB', monospace" font-size="11" fill="#7dd3fc" letter-spacing="1.5">LIVE · LAST 365 DAYS</text>
-  `;
+  // 3D isometric pixel cube icon in header
+  const ix = x + 14;
+  const iy = y + 10;
+  const iconSvg =
+    `<polygon points="${ix + 7},${iy} ${ix + 14},${iy + 3} ${ix + 7},${iy + 7} ${ix},${iy + 3}" fill="${theme.accentAlt}"/>` +
+    `<polygon points="${ix},${iy + 3} ${ix + 7},${iy + 7} ${ix + 7},${iy + 15} ${ix},${iy + 11}" fill="${theme.accent}"/>` +
+    `<polygon points="${ix + 14},${iy + 3} ${ix + 7},${iy + 7} ${ix + 7},${iy + 15} ${ix + 14},${iy + 11}" fill="${theme.panelBorder}"/>`;
+
+  const headerRight =
+    `<rect x="${x + w - 186}" y="${y + 13}" width="6" height="6" fill="${theme.accent}" class="beacon-soft"/>` +
+    `<text x="${x + w - 14}" y="${y + 23}" text-anchor="end" font-family="'VT', monospace" font-size="20" fill="${theme.textDim}">LIVE · LAST 365 DAYS</text>`;
 
   const baseScene = `
-    <polygon points="${slabLeft}" fill="#070b14"/>
-    <polygon points="${slabRight}" fill="#070b14"/>
-    <polygon points="${basePoly}" fill="#0f172a" opacity="0.9"/>
-    <path d="${gridD}" fill="none" stroke="#22d3ee" stroke-opacity="0.12" stroke-width="0.6"/>
+    <polygon points="${slabLeft}" fill="${theme.isoSlabLeft}"/>
+    <polygon points="${slabRight}" fill="${theme.isoSlabRight}"/>
+    <polygon points="${basePoly}" fill="${theme.isoLot}"/>
+    <path d="${gridD}" fill="none" stroke="${theme.isoGrid}" stroke-width="1" opacity="0.55"/>
+    <polygon points="${curbLipLeft}" fill="${theme.buildingEdge}" opacity="0.7"/>
+    <polygon points="${curbLipRight}" fill="${theme.panelBorder}" opacity="0.7"/>
   `;
 
   if (!gh || !calendar) {
     const emptyBody = `
       ${baseScene}
-      <text x="${x + w / 2}" y="${y + 255}" text-anchor="middle" font-family="'SG', sans-serif" font-size="28" fill="#8b9bb4">--</text>
-      <text x="${x + w / 2}" y="${y + 282}" text-anchor="middle" font-family="'JB', monospace" font-size="11" fill="#64748b" letter-spacing="1.5">contribution data unavailable</text>
+      <text x="${x + w / 2}" y="${y + 255}" text-anchor="middle" font-family="'PS2P', monospace" font-size="22" fill="${theme.textDim}">--</text>
+      <text x="${x + w / 2}" y="${y + 286}" text-anchor="middle" font-family="'VT', monospace" font-size="20" fill="${theme.textDim}">CONTRIBUTION DATA UNAVAILABLE</text>
     `;
-    return card(x, y, w, h, 'CONTRIBUTION CITY · 3D', '5.0', emptyBody, headerRight);
+    return pixelBox({
+      x,
+      y,
+      w,
+      h,
+      title: '3D CONTRIBUTION CITY',
+      theme,
+      iconSvg,
+      delaySec: '5.0',
+      headerRight,
+      body: emptyBody,
+    });
   }
 
   // Gather active days & insights
@@ -98,56 +209,139 @@ export function renderIsoCity({ data, x = 20, y = 628, w = 756, h = 500 }) {
   }
 
   const activeDays = activeCells.length;
-  const peak = gh.peak ?? (activeCells.length ? activeCells.reduce((best, c) => (c.count >= best.count ? c : best)) : null);
+  const peak =
+    gh.peak ??
+    (activeCells.length
+      ? activeCells.reduce((best, c) => (c.count >= best.count ? c : best))
+      : null);
   const effectiveMax = Math.max(1, maxCount);
 
-  // Painter's order: ascending by w + d, then by w
-  activeCells.sort((a, b) => (a.w + a.d) - (b.w + b.d) || a.w - b.w);
+  // Painter's topological draw order: ascending by w + d, then by w
+  activeCells.sort((a, b) => a.w + a.d - (b.w + b.d) || a.w - b.w);
 
-  const Wpx = 0.78 * Wx;
-  const Wpy = 0.78 * Wy;
-  const Dpx = 0.78 * Dx;
-  const Dpy = 0.78 * Dy;
-  const padX = 0.11 * (Wx + Dx);
-  const padY = 0.11 * (Wy + Dy);
+  const Wpx = 0.82 * Wx;
+  const Wpy = 0.82 * Wy;
+  const Dpx = 0.82 * Dx;
+  const Dpy = 0.82 * Dy;
+  const padX = 0.09 * (Wx + Dx);
+  const padY = 0.09 * (Wy + Dy);
+
+  // Base window lighting probability per phase (boosted slightly so 3D city windows always read clearly)
+  const baseLit = Math.max(0.28, theme.litRatio);
+  const denseCity = activeDays > 140;
+  const baseCols = denseCity ? 1 : 2;
+  const rowStep = denseCity ? 10 : 7;
 
   const buildings = activeCells
     .map((cell) => {
-      const bh = Math.round(6 + Math.sqrt(cell.count / effectiveMax) * 104);
+      const bh = Math.round(10 + Math.sqrt(cell.count / effectiveMax) * 102);
       const ratio = cell.count / effectiveMax;
       const lvl = ratio > 0.75 ? 4 : ratio > 0.5 ? 3 : ratio > 0.25 ? 2 : 1;
 
+      const rng = mulberry32(cell.w * 131 + cell.d * 37 + 7988);
+      const arch = Math.floor(rng() * 5); // 5 unique architectural designs
+      const isPeak = Boolean(peak && cell.date === peak.date);
+      const litProb = Math.min(0.85, baseLit + lvl * 0.08);
+
       const ax = Ox + cell.w * Wx + cell.d * Dx + padX;
       const ay = Oy + cell.w * Wy + cell.d * Dy + padY;
-      const bx = ax + Wpx;
-      const by = ay + Wpy;
-      const cx = ax + Wpx + Dpx;
-      const cy = ay + Wpy + Dpy;
-      const ex = ax + Dpx;
-      const ey = ay + Dpy;
 
-      const ay2 = ay - bh;
-      const by2 = by - bh;
-      const cy2 = cy - bh;
-      const ey2 = ey - bh;
+      const winBuckets = { on: '', alt: '', off: '' };
+      let geomSvg = '';
+      let extraRoofSvg = '';
 
-      const topD = `M${f1(ax)},${f1(ay2)}L${f1(bx)},${f1(by2)}L${f1(cx)},${f1(cy2)}L${f1(ex)},${f1(ey2)}Z`;
-      const leftD = `M${f1(ex)},${f1(ey)}L${f1(cx)},${f1(cy)}L${f1(cx)},${f1(cy2)}L${f1(ex)},${f1(ey2)}Z`;
-      const rightD = `M${f1(bx)},${f1(by)}L${f1(cx)},${f1(cy)}L${f1(cx)},${f1(cy2)}L${f1(bx)},${f1(by2)}Z`;
+      if (isPeak) {
+        // Peak Landmark Skyscraper: 2-tier stepped tower + tall pixel radio spire + blinking red pixel beacon
+        const h1 = Math.max(12, Math.round(bh * 0.68));
+        const h2 = Math.max(8, bh - h1);
+        geomSvg += buildPrismPaths(ax, ay, Wpx, Wpy, Dpx, Dpy, h1, lvl, false);
+        appendWallWindows(ax, ay, Wpx, Wpy, Dpx, Dpy, h1, baseCols, rowStep, litProb, rng, winBuckets, denseCity);
 
-      let beacon = '';
-      if (peak && cell.date === peak.date) {
-        const tcx = (ax + cx) / 2;
-        const tcy = (ay2 + cy2) / 2 - 6;
-        beacon = `<circle cx="${f1(tcx)}" cy="${f1(tcy)}" r="3" fill="#f0abfc" class="pulse" filter="url(#glow)"/>`;
+        const s = 0.66;
+        const off = (1 - s) / 2;
+        const ax2 = ax + off * (Wpx + Dpx);
+        const ay2 = ay - h1 + off * (Wpy + Dpy);
+        const w2x = Wpx * s;
+        const w2y = Wpy * s;
+        const d2x = Dpx * s;
+        const d2y = Dpy * s;
+        geomSvg += buildPrismPaths(ax2, ay2, w2x, w2y, d2x, d2y, h2, lvl, true);
+        appendWallWindows(ax2, ay2, w2x, w2y, d2x, d2y, h2, 1, rowStep, litProb, rng, winBuckets, denseCity);
+
+        const topCx = rInt(ax2 + 0.5 * (w2x + d2x));
+        const topCy = rInt(ay2 - h2 + 0.5 * (w2y + d2y));
+        extraRoofSvg =
+          `<rect x="${topCx - 1}" y="${topCy - 16}" width="2" height="16" fill="${theme.buildingEdge}"/>` +
+          `<rect x="${topCx - 3}" y="${topCy - 10}" width="6" height="2" fill="${theme.buildingEdge}"/>` +
+          `<g class="beacon">` +
+          `<rect x="${topCx - 4}" y="${topCy - 21}" width="8" height="8" fill="#ff3b5c" opacity="0.35"/>` +
+          `<rect x="${topCx - 2}" y="${topCy - 19}" width="4" height="4" fill="#ff3b5c"/>` +
+          `</g>`;
+      } else if (arch === 1 && bh >= 32) {
+        // Archetype 1: Two-tier setback skyscraper
+        const h1 = Math.round(bh * 0.62);
+        const h2 = bh - h1;
+        geomSvg += buildPrismPaths(ax, ay, Wpx, Wpy, Dpx, Dpy, h1, lvl, false);
+        appendWallWindows(ax, ay, Wpx, Wpy, Dpx, Dpy, h1, baseCols, rowStep, litProb, rng, winBuckets, denseCity);
+
+        const s = 0.64;
+        const off = (1 - s) / 2;
+        const ax2 = ax + off * (Wpx + Dpx);
+        const ay2 = ay - h1 + off * (Wpy + Dpy);
+        geomSvg += buildPrismPaths(ax2, ay2, Wpx * s, Wpy * s, Dpx * s, Dpy * s, h2, lvl, true);
+        appendWallWindows(ax2, ay2, Wpx * s, Wpy * s, Dpx * s, Dpy * s, h2, 1, rowStep, litProb, rng, winBuckets, denseCity);
+      } else if (arch === 2 && bh >= 20) {
+        // Archetype 2: High-rise with 3D rooftop penthouse / AC mechanical box
+        geomSvg += buildPrismPaths(ax, ay, Wpx, Wpy, Dpx, Dpy, bh, lvl, true);
+        appendWallWindows(ax, ay, Wpx, Wpy, Dpx, Dpy, bh, baseCols, rowStep, litProb, rng, winBuckets, denseCity);
+
+        const s = 0.44;
+        const ax2 = ax + 0.22 * (Wpx + Dpx);
+        const ay2 = ay - bh + 0.22 * (Wpy + Dpy);
+        extraRoofSvg = buildPrismPaths(ax2, ay2, Wpx * s, Wpy * s, Dpx * s, Dpy * s, 5, lvl, false);
+      } else if (arch === 3 && bh >= 24) {
+        // Archetype 3: Stepped crown + pixel radio antenna mast
+        const h1 = bh - 5;
+        geomSvg += buildPrismPaths(ax, ay, Wpx, Wpy, Dpx, Dpy, h1, lvl, false);
+        appendWallWindows(ax, ay, Wpx, Wpy, Dpx, Dpy, h1, baseCols, rowStep, litProb, rng, winBuckets, denseCity);
+
+        const s = 0.68;
+        const off = (1 - s) / 2;
+        const ax2 = ax + off * (Wpx + Dpx);
+        const ay2 = ay - h1 + off * (Wpy + Dpy);
+        geomSvg += buildPrismPaths(ax2, ay2, Wpx * s, Wpy * s, Dpx * s, Dpy * s, 5, lvl, false);
+
+        const topCx = rInt(ax + 0.5 * (Wpx + Dpx));
+        const topCy = rInt(ay - bh + 0.5 * (Wpy + Dpy));
+        const antH = 9 + Math.floor(rng() * 6);
+        extraRoofSvg =
+          `<rect x="${topCx - 1}" y="${topCy - antH}" width="2" height="${antH}" fill="${theme.buildingEdge}"/>` +
+          `<rect x="${topCx - 2}" y="${topCy - Math.floor(antH * 0.6)}" width="4" height="1" fill="${theme.accentAlt}"/>`;
+      } else if (arch === 4 && bh >= 20) {
+        // Archetype 4: Recessed parapet tower with twin pixel roof vents / water tank
+        geomSvg += buildPrismPaths(ax, ay, Wpx, Wpy, Dpx, Dpy, bh, lvl, true);
+        appendWallWindows(ax, ay, Wpx, Wpy, Dpx, Dpy, bh, baseCols, rowStep, litProb, rng, winBuckets, denseCity);
+
+        const v1x = ax + 0.24 * Wpx + 0.3 * Dpx;
+        const v1y = ay - bh + 0.24 * Wpy + 0.3 * Dpy;
+        extraRoofSvg = buildPrismPaths(v1x, v1y, Wpx * 0.32, Wpy * 0.32, Dpx * 0.32, Dpy * 0.32, 4, lvl, false);
+      } else {
+        // Archetype 0 / low-rise pixel building with recessed parapet roof
+        geomSvg += buildPrismPaths(ax, ay, Wpx, Wpy, Dpx, Dpy, bh, lvl, bh >= 14);
+        appendWallWindows(ax, ay, Wpx, Wpy, Dpx, Dpy, bh, baseCols, rowStep, litProb, rng, winBuckets, denseCity);
       }
 
+      let winSvg = '';
+      if (winBuckets.off) winSvg += `<path class="wo" d="${winBuckets.off}"/>`;
+      if (winBuckets.on) winSvg += `<path class="wn" d="${winBuckets.on}"/>`;
+      if (winBuckets.alt) winSvg += `<path class="wa" d="${winBuckets.alt}"/>`;
+
       const delay = (5.4 + cell.w * 0.03).toFixed(2);
-      return `<g class="bx" style="animation-delay:${delay}s"><path class="l${lvl}" d="${leftD}"/><path class="r${lvl}" d="${rightD}"/><path class="t${lvl}" d="${topD}"/>${beacon}</g>`;
+      return `<g class="bx" style="animation-delay:${delay}s">${geomSvg}${winSvg}${extraRoofSvg}</g>`;
     })
     .join('');
 
-  // Month labels along front-left edge
+  // Month labels along front-left sidewalk edge
   const monthLabels = [];
   let prevMonth = '';
   let lastLabelW = -10;
@@ -158,14 +352,13 @@ export function renderIsoCity({ data, x = 20, y = 628, w = 756, h = 500 }) {
     const mIdx = Number(firstDate.slice(5, 7)) - 1;
     if (ym !== prevMonth && mIdx >= 0 && mIdx <= 11) {
       prevMonth = ym;
-      // Avoid crowding week 0 if week 1 immediately starts a new month
       const nextYm = calendar[wk + 1]?.[0]?.date?.slice(0, 7);
       if (wk === 0 && nextYm && nextYm !== ym) continue;
       if (wk - lastLabelW >= 3) {
         lastLabelW = wk;
         const p = pt(wk, 7);
         monthLabels.push(
-          `<text x="${f1(p.x - 4)}" y="${f1(p.y + 16)}" font-family="'JB', monospace" font-size="10" fill="#64748b">${MONTHS[mIdx]}</text>`
+          `<text x="${rInt(p.x - 4)}" y="${rInt(p.y + 22)}" font-family="'VT', monospace" font-size="17" fill="${theme.textDim}">${MONTHS[mIdx]}</text>`
         );
       }
     }
@@ -184,48 +377,61 @@ export function renderIsoCity({ data, x = 20, y = 628, w = 756, h = 500 }) {
   const avgActive = activeDays > 0 ? ((gh.contributionsYear ?? 0) / activeDays).toFixed(1) : '0.0';
 
   const contribStr = formatNum(gh.contributionsYear);
-  const subtitleX = x + 20 + contribStr.length * 20 + 12;
-  const peakText = peak
-    ? `PEAK ${peak.count} · ${formatShortDate(peak.date)}`
-    : 'PEAK 0';
+  const subtitleX = x + 22 + contribStr.length * 22 + 10;
+  const peakText = peak ? `PEAK ${peak.count} · ${formatShortDate(peak.date)}` : 'PEAK 0';
 
-  // Legend squares (level 0 + levels 1..4 top colors)
-  const legendColors = ['#1e293b', '#67e8f9', '#60a5fa', '#a78bfa', '#f0abfc'];
-  const legendSquares = legendColors
-    .map(
-      (col, idx) =>
-        `<rect x="${x + 62 + idx * 14}" y="${y + 469}" width="10" height="10" rx="2" fill="${col}"/>`
-    )
+  // 3D-beveled pixel legend squares (empty lot + 4 building tiers)
+  const legendSwatches = [
+    { top: theme.isoLot, edge: theme.isoGrid, lit: false },
+    ...theme.isoTiers.map((t, idx) => ({ top: t.left, edge: t.top, lit: idx >= 2 })),
+  ];
+  const legendSquares = legendSwatches
+    .map((sw, idx) => {
+      const sx = x + 58 + idx * 15;
+      const sy = y + 467;
+      return (
+        `<rect x="${sx}" y="${sy}" width="11" height="11" fill="${sw.top}"/>` +
+        `<rect x="${sx}" y="${sy}" width="11" height="2" fill="${sw.edge}"/>` +
+        `<rect x="${sx}" y="${sy}" width="2" height="11" fill="${sw.edge}"/>` +
+        (sw.lit ? `<rect x="${sx + 4}" y="${sy + 5}" width="3" height="3" fill="${theme.windowOn}"/>` : '')
+      );
+    })
     .join('');
 
   const body = `
     <!-- Subheader -->
-    <text x="${x + 20}" y="${y + 78}" font-family="'SG', sans-serif" font-size="32" fill="#e6edf7">${escapeXml(contribStr)}</text>
-    <text x="${subtitleX}" y="${y + 76}" font-family="'SG', sans-serif" font-size="15" fill="#8b9bb4">contributions in the last year</text>
-    <text x="${x + 736}" y="${y + 64}" text-anchor="end" font-family="'JB', monospace" font-size="11" fill="#a78bfa" letter-spacing="1.2">${escapeXml(peakText)}</text>
-    <text x="${x + 736}" y="${y + 82}" text-anchor="end" font-family="'JB', monospace" font-size="11" fill="#8b9bb4" letter-spacing="1.2">ACTIVE DAYS ${activeDays}</text>
+    <text x="${x + 18}" y="${y + 72}" font-family="'PS2P', monospace" font-size="22" fill="${theme.text}">${escapeXml(contribStr)}</text>
+    <text x="${subtitleX}" y="${y + 71}" font-family="'VT', monospace" font-size="22" fill="${theme.textDim}">contributions in the last year</text>
+    <text x="${x + w - 16}" y="${y + 60}" text-anchor="end" font-family="'VT', monospace" font-size="20" fill="${theme.accentAlt}">${escapeXml(peakText)}</text>
+    <text x="${x + w - 16}" y="${y + 80}" text-anchor="end" font-family="'VT', monospace" font-size="19" fill="${theme.textDim}">ACTIVE DAYS: ${activeDays}</text>
 
-    <!-- 3D Base Plane & Isometric Buildings -->
+    <!-- 3D Pixel City Base & Unique Isometric Pixel Buildings -->
     ${baseScene}
     ${buildings}
     ${monthLabels.join('')}
 
-    <!-- Bottom-left Insights Block -->
-    <text x="${x + 24}" y="${y + 390}" font-family="'JB', monospace" font-size="10" fill="#64748b" letter-spacing="1.5">BUSIEST WEEKDAY</text>
-    <text x="${x + 24}" y="${y + 408}" font-family="'SG', sans-serif" font-size="14" fill="#e6edf7">${escapeXml(busiestName)}</text>
-    <text x="${x + 24}" y="${y + 430}" font-family="'JB', monospace" font-size="10" fill="#64748b" letter-spacing="1.5">AVG / ACTIVE DAY</text>
-    <text x="${x + 24}" y="${y + 448}" font-family="'SG', sans-serif" font-size="14" fill="#e6edf7">${escapeXml(avgActive)}</text>
+    <!-- Bottom-left Pixel Insights -->
+    <text x="${x + 18}" y="${y + 392}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">BUSIEST DAY</text>
+    <text x="${x + 18}" y="${y + 412}" font-family="'PS2P', monospace" font-size="11" fill="${theme.text}">${escapeXml(busiestName.toUpperCase())}</text>
+    <text x="${x + 18}" y="${y + 436}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">AVG / ACTIVE DAY</text>
+    <text x="${x + 18}" y="${y + 456}" font-family="'PS2P', monospace" font-size="11" fill="${theme.accent}">${escapeXml(avgActive)} COMMITS</text>
 
-    <!-- Legend -->
-    <text x="${x + 24}" y="${y + 478}" font-family="'JB', monospace" font-size="10" fill="#64748b" letter-spacing="1.2">LESS</text>
+    <!-- Pixel Legend -->
+    <text x="${x + 18}" y="${y + 478}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">LESS</text>
     ${legendSquares}
-    <text x="${x + 136}" y="${y + 478}" font-family="'JB', monospace" font-size="10" fill="#64748b" letter-spacing="1.2">MORE</text>
-
-    <!-- Ambient Scan Shimmer -->
-    <g clip-path="url(#cityClip)">
-      <rect class="scan" x="${x - 150}" y="${y}" width="120" height="${h}" fill="url(#scanGrad)"/>
-    </g>
+    <text x="${x + 138}" y="${y + 478}" font-family="'VT', monospace" font-size="18" fill="${theme.textDim}">MORE</text>
   `;
 
-  return card(x, y, w, h, 'CONTRIBUTION CITY · 3D', '5.0', body, headerRight);
+  return pixelBox({
+    x,
+    y,
+    w,
+    h,
+    title: '3D CONTRIBUTION CITY',
+    theme,
+    iconSvg,
+    delaySec: '5.0',
+    headerRight,
+    body,
+  });
 }

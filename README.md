@@ -3,8 +3,8 @@
 Dynamic animated GitHub profile banner (`1200 × 1180`) for Ritik Raj (`redx7988`), powered by a Vercel Serverless Function.
 
 - **Real-time pixel city hero (IST):** switches automatically across Dawn (`05:00–06:59`), Day (`07:00–16:59`), Sunset (`17:00–18:59`), and Night (`19:00–04:59`) with rising contribution skyline, rooftop billboard, traffic, clouds/stars, birds/plane, shooting star, and fireworks.
-- **3D isometric contribution city & AI telemetry deck:** per-day 3D isometric contribution skyline (height & color scaled by daily commits, glowing peak beacon, scan shimmer, busiest weekday & daily average insights) paired with glass-style cards for GitHub telemetry + sparkline, language distribution bar, and LeetCode (`REDX_7988`) solved ring.
-- **Zero JS / Camo-safe:** pure SVG + embedded subset WOFF2 fonts (`Press Start 2P`, `VT323`, `Space Grotesk`, `JetBrains Mono`) + CSS `@keyframes` animations with `prefers-reduced-motion` support.
+- **3D isometric pixel-art contribution city & 3D pixel stats deck:** per-day 3D isometric pixel skyscrapers (height scaled by daily commits, 5 seeded architectural designs with stepped roofs, penthouses, antennas, blinking red peak beacon, and isometric pixel windows) paired with 3D-beveled theme-reactive pixel boxes for GitHub stats, top languages, and LeetCode (`REDX_7988`) DSA progress.
+- **Zero JS / Camo-safe:** pure `crispEdges` SVG + embedded subset WOFF2 pixel fonts (`Press Start 2P`, `VT323`) + CSS `@keyframes` animations with `prefers-reduced-motion` support.
 
 ## Setup
 

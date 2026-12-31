@@ -18,7 +18,19 @@ function buildFireworkKeyframes() {
   return rules.join('\n');
 }
 
-export function renderStyles() {
+function buildIsoTierRules(theme) {
+  const tiers = theme?.isoTiers ?? [];
+  const rules = tiers.map(
+    (t, idx) =>
+      `.t${idx + 1}{fill:${t.top};}.l${idx + 1}{fill:${t.left};}.r${idx + 1}{fill:${t.right};}.i${idx + 1}{fill:${t.inner};}`
+  );
+  if (theme) {
+    rules.push(`.wo{fill:${theme.windowOff};}.wn{fill:${theme.windowOn};}.wa{fill:${theme.windowOnAlt};}`);
+  }
+  return rules.join('\n  ');
+}
+
+export function renderStyles(theme) {
   return `
   svg { display: block; }
   text { user-select: none; }
@@ -46,34 +58,22 @@ export function renderStyles() {
   .bb-sub { animation: fadeIn 0.55s ease-out 4.8s both; }
   .bb-focus { animation: fadeIn 0.55s ease-out 5.2s both; }
 
-  /* Intro: AI Deck cards, 3D city bars, stacked bar, ring, footer */
-  .card { animation: cardIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  /* Intro: 3D Pixel Deck boxes, isometric pixel buildings, language meter, footer */
+  .card { animation: cardIn 0.5s steps(6, end) both; }
   .bx {
     transform-box: fill-box;
     transform-origin: 50% 100%;
-    animation: rise3d 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: rise3d 0.5s steps(6, end) both;
   }
   .grow {
     transform-box: fill-box;
     transform-origin: 0% 50%;
-    animation: growX 0.8s ease-out both;
-  }
-  .spin {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-    animation: spinIn 0.9s ease-out both;
+    animation: growX 0.7s steps(12, end) both;
   }
   .deck-footer { animation: fadeIn 0.5s ease-out 6.6s both; }
 
-  /* Ambient: AI deck pulse & scan shimmer */
-  .pulse { animation: pulse 1.8s ease-in-out infinite; }
-  .scan { animation: scan 7s linear 7.5s infinite both; }
-
-  /* Isometric 3D building face palette (levels 1-4) */
-  .t1 { fill: #67e8f9; } .l1 { fill: #22b8cf; } .r1 { fill: #0e7490; }
-  .t2 { fill: #60a5fa; } .l2 { fill: #3b82f6; } .r2 { fill: #1d4ed8; }
-  .t3 { fill: #a78bfa; } .l3 { fill: #8b5cf6; } .r3 { fill: #6d28d9; }
-  .t4 { fill: #f0abfc; } .l4 { fill: #d946ef; } .r4 { fill: #a21caf; }
+  /* Theme-matched 3D pixel building & window classes */
+  ${buildIsoTierRules(theme)}
 
   /* Ambient: Stars & flickering windows */
   .star { animation: twinkle 3s ease-in-out infinite alternate; }
@@ -132,28 +132,17 @@ export function renderStyles() {
     45%, 100% { opacity: 1; }
   }
   @keyframes cardIn {
-    from { opacity: 0; transform: translateY(24px); }
+    from { opacity: 0; transform: translateY(28px); }
     to { opacity: 1; transform: translateY(0); }
   }
   @keyframes rise3d {
-    from { transform: scaleY(0); }
-    to { transform: scaleY(1); }
+    0% { transform: scaleY(0); }
+    85% { transform: scaleY(1.03); }
+    100% { transform: scaleY(1); }
   }
   @keyframes growX {
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
-  }
-  @keyframes spinIn {
-    from { opacity: 0; transform: rotate(-120deg); }
-    to { opacity: 1; transform: rotate(0deg); }
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-  }
-  @keyframes scan {
-    from { transform: translateX(0); }
-    to { transform: translateX(1050px); }
   }
   @keyframes twinkle {
     0% { opacity: 0.25; }
@@ -201,7 +190,7 @@ export function renderStyles() {
 
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; }
-    .shooting-star, .fw, .wing-down, .scan { opacity: 0 !important; }
+    .shooting-star, .fw, .wing-down { opacity: 0 !important; }
   }
 `;
 }

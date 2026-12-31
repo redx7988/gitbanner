@@ -19,47 +19,12 @@ export function renderBanner({ data, clock, theme, config }) {
     <stop offset="55%" stop-color="${theme.skyMid}"/>
     <stop offset="100%" stop-color="${theme.skyBottom}"/>
   </linearGradient>
-  <linearGradient id="aiStroke" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0%" stop-color="#22d3ee"/>
-    <stop offset="50%" stop-color="#8b5cf6"/>
-    <stop offset="100%" stop-color="#e879f9"/>
-  </linearGradient>
-  <linearGradient id="aiGlass" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.07"/>
-    <stop offset="100%" stop-color="#ffffff" stop-opacity="0.01"/>
-  </linearGradient>
-  <linearGradient id="aiBar" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0%" stop-color="#22d3ee"/>
-    <stop offset="100%" stop-color="#8b5cf6"/>
-  </linearGradient>
-  <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.35"/>
-    <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
-  </linearGradient>
-  <linearGradient id="scanGrad" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0%" stop-color="#22d3ee" stop-opacity="0"/>
-    <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.10"/>
-    <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
-  </linearGradient>
   <clipPath id="bannerClip">
     <rect x="0" y="0" width="1200" height="1180" rx="12" ry="12"/>
   </clipPath>
-  <clipPath id="cityClip">
-    <rect x="20" y="628" width="756" height="500" rx="14"/>
-  </clipPath>
-  <clipPath id="langClip">
-    <rect x="810" y="854" width="352" height="10" rx="5"/>
-  </clipPath>
-  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-    <feGaussianBlur stdDeviation="2.5" result="blur"/>
-    <feMerge>
-      <feMergeNode in="blur"/>
-      <feMergeNode in="SourceGraphic"/>
-    </feMerge>
-  </filter>
   <style><![CDATA[
 ${FONT_CSS}
-${renderStyles()}
+${renderStyles(theme)}
   ]]></style>
 </defs>
 <g clip-path="url(#bannerClip)">
