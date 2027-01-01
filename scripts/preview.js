@@ -32,7 +32,7 @@ async function main() {
   const sizes = {};
 
   for (const phase of PHASES) {
-    const clock = getClock(now, { hour: PHASE_HOURS[phase], phase });
+    const clock = getClock(now, { hour: PHASE_HOURS[phase], phase, timeZone: CONFIG.timeZone });
     const theme = getTheme(phase);
     const svg = renderBanner({ data, clock, theme, config: CONFIG });
     const outPath = path.join(OUT_DIR, `${phase}.svg`);

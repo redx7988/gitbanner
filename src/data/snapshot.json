@@ -1,4 +1,5 @@
 {
+  "username": "redx7988",
   "name": "RITIK RAJ",
   "weeks": [
     0,
@@ -53,7 +54,7 @@
     1,
     3,
     11,
-    0
+    9
   ],
   "calendar": [
     [
@@ -2523,15 +2524,29 @@
       },
       {
         "date": "2026-12-31",
-        "count": 0,
+        "count": 4,
         "weekday": 4,
-        "repos": []
+        "repos": [
+          {
+            "name": "gitbanner",
+            "count": 4
+          }
+        ]
       },
       {
         "date": "2027-01-01",
-        "count": 0,
+        "count": 5,
         "weekday": 5,
-        "repos": []
+        "repos": [
+          {
+            "name": "gitbanner",
+            "count": 3
+          },
+          {
+            "name": "redx7988",
+            "count": 2
+          }
+        ]
       }
     ]
   ],
@@ -2539,26 +2554,26 @@
     "count": 11,
     "date": "2026-12-24"
   },
-  "contributionsYear": 80,
-  "totalCommits": 69,
+  "contributionsYear": 89,
+  "totalCommits": 77,
   "streaks": {
-    "current": 0,
+    "current": 2,
     "longest": 3
   },
   "prs": 1,
-  "repos": 9,
-  "stars": 6,
+  "repos": 10,
+  "stars": 7,
   "followers": 1,
   "languages": [
     {
       "name": "Rust",
       "color": "#dea584",
-      "pct": 58
+      "pct": 56
     },
     {
       "name": "Kotlin",
       "color": "#A97BFF",
-      "pct": 28
+      "pct": 27
     },
     {
       "name": "TypeScript",
@@ -2571,9 +2586,9 @@
       "pct": 4
     },
     {
-      "name": "C++",
-      "color": "#f34b7d",
-      "pct": 1
+      "name": "JavaScript",
+      "color": "#f1e05a",
+      "pct": 3
     }
   ]
 }

@@ -334,7 +334,8 @@ function renderDeckFooter({ data, clock, theme, config }) {
   if ((gh?.stars ?? 0) > 0) extras.push(`${formatNum(gh.stars)} STARS`);
   if ((gh?.followers ?? 0) > 0) extras.push(`${formatNum(gh.followers)} FOLLOWERS`);
   const prefix = extras.length > 0 ? `${extras.join(' · ')} · ` : '';
-  const rightText = `${prefix}updated ${clock.label} IST · github.com/${config.username}`;
+  const tzLabel = config.timeZoneLabel || 'IST';
+  const rightText = `${prefix}updated ${clock.label} ${tzLabel} · github.com/${config.username}`;
 
   return `<g class="deck-footer">${chips}<text class="fv" x="1180" y="1162" text-anchor="end" font-size="20" fill="${theme.textDim}">${escapeXml(rightText)}</text></g>`;
 }

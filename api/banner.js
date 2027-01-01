@@ -42,7 +42,7 @@ export default async function handler(req, res) {
       mock,
       config: CONFIG,
     });
-    const clock = getClock(new Date(), { hour, phase });
+    const clock = getClock(new Date(), { hour, phase, timeZone: CONFIG.timeZone });
     const theme = getTheme(clock.phase);
     const svg = renderBanner({ data, clock, theme, config: CONFIG });
 

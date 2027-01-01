@@ -62,7 +62,11 @@ export async function getData({ token, mock = false, config = CONFIG } = {}) {
   }
 
   const staleValue = cached?.value ?? null;
-  const defaultSnapshot = config.username === CONFIG.username ? SNAPSHOT_GITHUB : null;
+  // Only use the bundled snapshot when its recorded username matches config.username (fork-safe)
+  const defaultSnapshot =
+    SNAPSHOT_GITHUB && SNAPSHOT_GITHUB.username === config.username
+      ? SNAPSHOT_GITHUB
+      : null;
 
   const task = (async () => {
     const [ghResult, lcResult] = await Promise.allSettled([

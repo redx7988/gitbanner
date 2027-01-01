@@ -115,7 +115,8 @@ function renderStars(theme) {
 
 function renderClockBadge(clock, theme, config) {
   const phaseUpper = escapeXml(clock.phase.toUpperCase());
-  const text = `${escapeXml(config.location)} · ${escapeXml(clock.label)} IST · ${phaseUpper}`;
+  const tzLabel = escapeXml(config.timeZoneLabel || 'IST');
+  const text = `${escapeXml(config.location)} · ${escapeXml(clock.label)} ${tzLabel} · ${phaseUpper}`;
   const dotColor =
     clock.phase === 'night'
       ? '#5ce1e6'

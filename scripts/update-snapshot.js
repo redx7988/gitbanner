@@ -24,6 +24,7 @@ async function main() {
   // Wait: renderers only use `weeks`, `calendar`, `peak`, `contributionsYear`, `totalCommits`,
   // `streaks`, `prs`, `repos`, `stars`, `followers`, `languages`, `name`.
   const compact = {
+    username: CONFIG.username,
     name: github.name,
     weeks: github.weeks,
     calendar: github.calendar,

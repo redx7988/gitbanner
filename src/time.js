@@ -1,24 +1,61 @@
 export const PHASES = ['dawn', 'day', 'sunset', 'night'];
 
-// Module-level singleton formatters avoid repeated ICU allocation per request
-const IST_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Kolkata',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const DEFAULT_TZ = 'Asia/Kolkata';
+const clockFormatters = new Map();
+const dateFormatters = new Map();
 
-export const IST_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Kolkata',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+function getClockFormatter(timeZone = DEFAULT_TZ) {
+  const tz = timeZone || DEFAULT_TZ;
+  let fmt = clockFormatters.get(tz);
+  if (!fmt) {
+    try {
+      fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      });
+    } catch {
+      fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: DEFAULT_TZ,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      });
+    }
+    if (clockFormatters.size < 16) clockFormatters.set(tz, fmt);
+  }
+  return fmt;
+}
 
-export function formatIstDate(dateInput) {
+function getDateFormatter(timeZone = DEFAULT_TZ) {
+  const tz = timeZone || DEFAULT_TZ;
+  let fmt = dateFormatters.get(tz);
+  if (!fmt) {
+    try {
+      fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+    } catch {
+      fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: DEFAULT_TZ,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+    }
+    if (dateFormatters.size < 16) dateFormatters.set(tz, fmt);
+  }
+  return fmt;
+}
+
+export function formatIstDate(dateInput, timeZone = DEFAULT_TZ) {
   const dt = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(dt.getTime())) return '';
-  return IST_DATE_FMT.format(dt);
+  return getDateFormatter(timeZone).format(dt);
 }
 
 export function phaseForHour(hour) {
@@ -29,8 +66,8 @@ export function phaseForHour(hour) {
   return 'night';
 }
 
-export function getClock(now = new Date(), { hour, phase } = {}) {
-  const parts = IST_CLOCK_FMT.formatToParts(now);
+export function getClock(now = new Date(), { hour, phase, timeZone = DEFAULT_TZ } = {}) {
+  const parts = getClockFormatter(timeZone).formatToParts(now);
   let resolvedHour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0) % 24;
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
 

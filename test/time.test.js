@@ -50,3 +50,15 @@ test('hour and phase overrides work and ignore invalid values', () => {
   // Invalid overrides fall back cleanly
   assert.equal(getClock(base, { hour: 99, phase: 'midnight' }).phase, 'day');
 });
+
+test('supports custom IANA timeZone for self-hosted users and safely falls back on invalid tz', () => {
+  const utcNoon = new Date('2026-06-15T12:00:00Z');
+  // Tokyo is UTC+9 -> 21:00 -> night
+  const tokyo = getClock(utcNoon, { timeZone: 'Asia/Tokyo' });
+  assert.equal(tokyo.hour, 21);
+  assert.equal(tokyo.phase, 'night');
+  // Invalid timezone string falls back to Asia/Kolkata (17:30 -> sunset) without throwing
+  const fallback = getClock(utcNoon, { timeZone: 'Invalid/Zone' });
+  assert.equal(fallback.hour, 17);
+  assert.equal(fallback.phase, 'sunset');
+});
