@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://GITBANNER_URL/api/banner">
-    <img src="https://GITBANNER_URL/api/banner" width="100%" alt="Ritik Raj - Interactive 3D Pixel City" />
+  <a href="https://gitbanner-sigma.vercel.app/api/banner">
+    <img src="https://gitbanner-sigma.vercel.app/api/banner" width="100%" alt="Ritik Raj - Interactive 3D Pixel City" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://GITBANNER_URL/api/banner">
+  <a href="https://gitbanner-sigma.vercel.app/api/banner">
     <img src="https://img.shields.io/badge/3D_City-Click_Buildings-5ce1e6?style=for-the-badge" alt="Interactive 3D City" />
   </a>
   <a href="https://www.linkedin.com/in/redx7988">
