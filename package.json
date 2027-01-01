@@ -10,6 +10,7 @@
     "test": "node --test test/",
     "preview": "node scripts/preview.js",
     "dev": "node scripts/dev-server.js",
-    "fonts": "python3 scripts/build-fonts.py"
+    "fonts": "python3 scripts/build-fonts.py",
+    "snapshot": "node scripts/update-snapshot.js"
   }
 }

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import CONFIG from '../config.js';
 import { fetchGithub } from './github.js';
 import { fetchLeetcode } from './leetcode.js';
@@ -7,6 +8,14 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const DEGRADED_TTL_MS = 30 * 1000;
 const FETCH_TIMEOUT_MS = 4000;
 const MAX_CACHE_ENTRIES = 16;
+
+let SNAPSHOT_GITHUB = null;
+try {
+  const snapUrl = new URL('./snapshot.json', import.meta.url);
+  SNAPSHOT_GITHUB = JSON.parse(fs.readFileSync(snapUrl, 'utf-8'));
+} catch {
+  SNAPSHOT_GITHUB = null;
+}
 
 const cache = new Map();
 const inFlight = new Map();
@@ -23,7 +32,6 @@ async function withTimeout(fn) {
 
 function writeCache(key, value, ttlMs) {
   const now = Date.now();
-  // Prune expired entries first to prevent unbounded memory growth
   for (const [k, entry] of cache.entries()) {
     if (now >= entry.expiresAt) {
       cache.delete(k);
@@ -48,13 +56,13 @@ export async function getData({ token, mock = false, config = CONFIG } = {}) {
     return cached.value;
   }
 
-  // Coalesce concurrent requests on cache miss to prevent upstream API stampedes
   const pending = inFlight.get(cacheKey);
   if (pending) {
     return pending;
   }
 
   const staleValue = cached?.value ?? null;
+  const defaultSnapshot = config.username === CONFIG.username ? SNAPSHOT_GITHUB : null;
 
   const task = (async () => {
     const [ghResult, lcResult] = await Promise.allSettled([
@@ -69,9 +77,9 @@ export async function getData({ token, mock = false, config = CONFIG } = {}) {
     const ghFresh = ghResult.status === 'fulfilled' ? ghResult.value : null;
     const lcFresh = lcResult.status === 'fulfilled' ? lcResult.value : null;
 
-    // Prefer fresh data; fall back to last known good stale slice if a transient timeout occurs
+    // Live GraphQL when token is present; falls back to stale cache or synced repo snapshot
     const value = {
-      github: ghFresh ?? (token ? staleValue?.github ?? null : null),
+      github: ghFresh ?? staleValue?.github ?? defaultSnapshot,
       leetcode: lcFresh ?? staleValue?.leetcode ?? null,
     };
 
